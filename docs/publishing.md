@@ -26,13 +26,7 @@ content/post/think/my-article/
 
 `draft: true` 是 Hugo 的未发布草稿；完成后改为 `draft: false`。**本仓库是公开的，即使草稿不出现在网站，提交到 Git 后仍能被读取。** 私人笔记和不宜公开的草稿留在 ObsidianDoc，审阅后再迁入博客库。
 
-图片和下载文件沿用已有隐私检查。人工检查内容后，记录审阅指纹，例如：
-
-```sh
-python3 scripts/public_privacy.py review-images --paths content/post/think/my-article/photo.jpg
-```
-
-若主题生成了新尺寸图片，构建检查会列出需要审阅的产物路径；检查后使用 `review-images --site public --paths <产物相对路径>` 记录。文本隐私扫描、已撤下内容指纹和图片审阅是本仓库额外的保护检查，不是 Hugo 的必需配置；它们不负责同步文章。
+构建前后的隐私检查（`scripts/public_privacy.py`）会自动扫描凭据模式、`.zip` 归档内容以及 [config/public-privacy-policy.json](../config/public-privacy-policy.json) 中记录的已撤下文件/文本指纹，防止误传敏感信息或把已撤下内容重新发布。新增普通图片和附件无需逐张登记指纹，人工确认无敏感信息后直接提交即可。
 
 撤稿时删除 `content/` 中对应文章；需要一并撤下的图片也删除。下次构建会替换整个网站。删除文件不会清除 Git 历史中的旧版本。
 
@@ -70,15 +64,16 @@ hugo server --buildDrafts --bind 127.0.0.1
 
 PR 只构建、检查和上传产物，不部署公开预览。`main` 推送或在 `main` 手动运行 **Build and deploy** 才部署。失败时查看对应 Actions 日志；构建失败不会部署。需要撤销改动时用 `git revert <提交>` 并推送，经过当前检查重新构建，而不是恢复旧的完整站点快照。
 
-旧 `blogs` 仓库保持归档。旧跨库同步、发布映射、快照事务、在线 PR 预览和自动恢复流程已经停用，历史说明在 [migration/legacy-publication.md](../migration/legacy-publication.md)。历史迁移清单、工具、测试和 Release 保留用于审计，不是日常操作入口，不要重新启用旧发布器。
+旧 `blogs` 仓库保持归档。旧跨库同步、发布映射、快照事务、在线 PR 预览和自动恢复流程已停用并清理，历史记录保留在 Git 提交历史中。
 
 ## 本地检查
 
 ```sh
+python3 -m unittest discover -s tests -v
 python3 scripts/public_privacy.py check
 TZ=UTC hugo --cleanDestinationDir
 python3 scripts/site_checks.py check --site public --base-url https://sona201.github.io/
 python3 scripts/public_privacy.py check --site public
 ```
 
-修改检查工具时运行相关测试；历史工具测试可用 `python3 -m unittest discover -s tests -v` 执行。部署完成后，可在网站 `build-info.json` 查看对应源码 SHA；GitHub Actions 提供部署状态和访问链接。
+部署完成后，可在网站 `build-info.json` 查看对应源码 SHA；GitHub Actions 提供部署状态和访问链接。

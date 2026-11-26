@@ -97,7 +97,7 @@ class AssetPrivacyTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         (self.root / "static/images").mkdir(parents=True)
-        (self.root / "migration").mkdir()
+        (self.root / "config").mkdir()
         self.policy = empty_policy()
 
     def put(self, name, data=b"synthetic image bytes"):
@@ -106,25 +106,32 @@ class AssetPrivacyTests(unittest.TestCase):
         path.write_bytes(data)
         return path
 
-    def test_unreferenced_image_requires_review_and_changed_bytes_invalidate_it(self):
+    def test_new_images_are_allowed_by_default_unless_blocked(self):
+        self.put("static/images/new.png")
+        self.assertTrue(privacy.check(self.root, self.policy)["ok"])
+        site = self.root / "output"
+        self.put("output/avatar_hu123.png", b"transformed bytes")
+        self.assertTrue(privacy.check(self.root, self.policy, site=site)["ok"])
+
+    def test_strict_assets_mode_requires_review_and_changed_bytes_invalidate_it(self):
         path = self.put("static/images/unlinked.png")
-        result = privacy.check(self.root, self.policy)
+        result = privacy.check(self.root, self.policy, strict_assets=True)
         self.assertFalse(result["ok"])
         self.assertEqual(result["findings"][0]["rule"], "unreviewed-public-asset")
         privacy.review_assets(self.root, self.policy, ["static/images/unlinked.png"])
-        self.assertTrue(privacy.check(self.root, self.policy)["ok"])
+        self.assertTrue(privacy.check(self.root, self.policy, strict_assets=True)["ok"])
         path.write_bytes(b"changed image bytes")
-        self.assertFalse(privacy.check(self.root, self.policy)["ok"])
+        self.assertFalse(privacy.check(self.root, self.policy, strict_assets=True)["ok"])
 
-    def test_renaming_binary_to_text_extension_does_not_bypass_inventory(self):
+    def test_renaming_binary_to_text_extension_does_not_bypass_strict_inventory(self):
         self.put("static/leaked.txt", b"\x89PNG\r\n\x1a\nsynthetic pixels")
-        self.assertEqual(privacy.check(self.root, self.policy)["findings"][0]["rule"], "unreviewed-public-asset")
+        self.assertEqual(privacy.check(self.root, self.policy, strict_assets=True)["findings"][0]["rule"], "unreviewed-public-asset")
 
     def test_review_is_explicit_and_does_not_approve_other_images(self):
         self.put("static/images/a.png")
         self.put("static/images/b.png", b"another image")
         privacy.review_assets(self.root, self.policy, ["static/images/a.png"])
-        findings = privacy.check(self.root, self.policy)["findings"]
+        findings = privacy.check(self.root, self.policy, strict_assets=True)["findings"]
         self.assertEqual([f["path"] for f in findings], ["static/images/b.png"])
 
     def test_withdrawn_bytes_are_rejected_even_after_renaming(self):
@@ -134,22 +141,22 @@ class AssetPrivacyTests(unittest.TestCase):
             privacy.review_assets(self.root, self.policy, ["static/images/renamed.png"])
         self.assertIn("previously-withdrawn-file", {f["rule"] for f in privacy.check(self.root, self.policy)["findings"]})
 
-    def test_site_and_valid_preview_prefixes_use_the_source_asset_inventory(self):
+    def test_site_and_valid_preview_prefixes_use_the_source_asset_inventory_in_strict_mode(self):
         self.put("static/images/a.png")
         privacy.review_assets(self.root, self.policy, ["static/images/a.png"])
         site = self.root / "output"
         for name in ("images/a.png", "previews/pr-7/images/a.png"):
             self.put("output/" + name)
-        self.assertTrue(privacy.check(self.root, self.policy, site=site)["ok"])
+        self.assertTrue(privacy.check(self.root, self.policy, site=site, strict_assets=True)["ok"])
         self.put("output/previews/pr-invalid/images/a.png")
-        self.assertFalse(privacy.check(self.root, self.policy, site=site)["ok"])
+        self.assertFalse(privacy.check(self.root, self.policy, site=site, strict_assets=True)["ok"])
 
-    def test_transformed_image_requires_its_own_exact_review(self):
+    def test_transformed_image_requires_its_own_exact_review_in_strict_mode(self):
         self.put("output/avatar_hu123.png", b"transformed bytes")
         site = self.root / "output"
-        self.assertFalse(privacy.check(self.root, self.policy, site=site)["ok"])
+        self.assertFalse(privacy.check(self.root, self.policy, site=site, strict_assets=True)["ok"])
         privacy.review_assets(self.root, self.policy, ["avatar_hu123.png"], site=site)
-        self.assertTrue(privacy.check(self.root, self.policy, site=site)["ok"])
+        self.assertTrue(privacy.check(self.root, self.policy, site=site, strict_assets=True)["ok"])
 
     def test_marker_metadata_is_not_a_secret(self):
         self.put("output/build-info.json", json.dumps({"source_sha": "a" * 40, "run_id": "123-1", "kind": "production"}).encode())
@@ -188,7 +195,7 @@ class AssetPrivacyTests(unittest.TestCase):
     def test_cli_check_returns_nonzero_without_echoing_sensitive_values(self):
         value = "S3nsitive" + "Value7"
         self.put("content/post/example.md", ("password" + ": " + value).encode())
-        path = self.root / "migration/public-privacy-policy.json"
+        path = self.root / "config/public-privacy-policy.json"
         privacy.save_policy(path, self.policy)
         stream = io.StringIO()
         with contextlib.redirect_stdout(stream):
@@ -199,7 +206,7 @@ class AssetPrivacyTests(unittest.TestCase):
 
     def test_failed_explicit_review_does_not_partially_save_policy(self):
         self.put("static/images/a.png")
-        path = self.root / "migration/public-privacy-policy.json"
+        path = self.root / "config/public-privacy-policy.json"
         privacy.save_policy(path, self.policy)
         before = path.read_bytes()
         with contextlib.redirect_stdout(io.StringIO()):

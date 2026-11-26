@@ -21,7 +21,7 @@ import tempfile
 import zipfile
 
 
-SOURCE_DIRS = ("content", "static", "assets", "layouts", "scripts", "examples", "tests", ".github", "migration")
+SOURCE_DIRS = ("content", "static", "assets", "layouts", "scripts", "examples", "tests", ".github", "config")
 IGNORED_DIRS = {".git", "__pycache__", ".runs", ".pytest_cache", "node_modules"}
 IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg", ".ico", ".bmp", ".tif", ".tiff"}
 BINARY_ASSETS = IMAGES | {".zip", ".pdf", ".gz", ".tgz", ".tar", ".mp3", ".mp4", ".wav", ".woff", ".woff2", ".ttf", ".otf"}
@@ -68,8 +68,10 @@ def load_policy(path: Path) -> dict:
     if value.get("schema_version") != 1:
         raise PrivacyError("Unsupported privacy policy")
     for key in ("reviewed_assets", "reviewed_site_images"):
+        if key not in value:
+            value[key] = {}
         if not isinstance(value.get(key), dict):
-            raise PrivacyError("Missing reviewed asset inventory")
+            raise PrivacyError("Invalid reviewed asset inventory")
         for name, fingerprint in value[key].items():
             safe_path(name)
             if not isinstance(fingerprint, str) or not SHA256.fullmatch(fingerprint):
@@ -186,7 +188,7 @@ def asset_allowed(name: str, fingerprint: str, policy: dict, *, site: bool) -> b
     return policy["reviewed_site_images"].get(name) == fingerprint
 
 
-def scan_bytes(data: bytes, name: str, policy: dict, *, site=False, in_archive=False, depth=0) -> list[dict]:
+def scan_bytes(data: bytes, name: str, policy: dict, *, site=False, in_archive=False, depth=0, strict_assets=False) -> list[dict]:
     findings = []
     fingerprint = digest(data)
     if fingerprint in policy["blocked_files"]:
@@ -196,7 +198,7 @@ def scan_bytes(data: bytes, name: str, policy: dict, *, site=False, in_archive=F
         text = data.decode("utf-8-sig")
     except UnicodeError:
         text = None
-    if suffix in BINARY_ASSETS or text is None:
+    if strict_assets and (suffix in BINARY_ASSETS or text is None):
         allowed = asset_allowed(name, fingerprint, policy, site=site) if not in_archive else fingerprint in set(policy["reviewed_assets"].values())
         if not allowed:
             findings.append({"path": name, "rule": "unreviewed-public-asset", "line": 1})
@@ -214,7 +216,7 @@ def scan_bytes(data: bytes, name: str, policy: dict, *, site=False, in_archive=F
                     safe_path(member.filename)
                     if member.flag_bits & 1 or stat.S_ISLNK(member.external_attr >> 16):
                         raise PrivacyError("Uninspectable archive entry")
-                    findings.extend(scan_bytes(archive.read(member), name + "!" + member.filename, policy, in_archive=True, depth=depth + 1))
+                    findings.extend(scan_bytes(archive.read(member), name + "!" + member.filename, policy, in_archive=True, depth=depth + 1, strict_assets=strict_assets))
         except (PrivacyError, ValueError, OSError, zipfile.BadZipFile, RuntimeError):
             findings.append({"path": name, "rule": "uninspectable-archive", "line": 1})
         return findings
@@ -258,7 +260,7 @@ def source_files(root: Path):
             yield path
 
 
-def check(root: Path, policy: dict, *, site: Path | None = None) -> dict:
+def check(root: Path, policy: dict, *, site: Path | None = None, strict_assets: bool = False) -> dict:
     scanroot = site or root
     if not scanroot.is_dir() or scanroot.is_symlink():
         raise PrivacyError("Scan directory must exist and must not be a symlink")
@@ -273,7 +275,7 @@ def check(root: Path, policy: dict, *, site: Path | None = None) -> dict:
         if path.stat().st_size > MAX_ARCHIVE:
             findings.append({"path": name, "rule": "file-inspection-limit", "line": 1})
             continue
-        findings.extend(scan_bytes(path.read_bytes(), name, policy, site=site is not None))
+        findings.extend(scan_bytes(path.read_bytes(), name, policy, site=site is not None, strict_assets=strict_assets))
     return {"ok": not findings, "checked_files": checked, "findings": findings}
 
 
@@ -314,9 +316,10 @@ def main(argv=None):
     parser.add_argument("--policy", type=Path)
     parser.add_argument("--site", type=Path)
     parser.add_argument("--paths", nargs="+", help="Exact paths explicitly reviewed by a person; no wildcards")
+    parser.add_argument("--strict-assets", action="store_true", help="Require every public binary asset to be explicitly listed in the policy")
     args = parser.parse_args(argv)
     root = args.root.absolute()
-    policy_path = args.policy or root / "migration/public-privacy-policy.json"
+    policy_path = args.policy or root / "config/public-privacy-policy.json"
     try:
         policy = load_policy(policy_path)
         if args.command == "review-images":
@@ -327,7 +330,7 @@ def main(argv=None):
         else:
             if args.paths:
                 raise PrivacyError("Check always inspects the full public tree")
-            result = check(root, policy, site=args.site)
+            result = check(root, policy, site=args.site, strict_assets=args.strict_assets)
         print(json.dumps(result, ensure_ascii=False))
         return int(not result.get("ok", True))
     except (PrivacyError, OSError, ValueError):
