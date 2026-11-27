@@ -8,11 +8,16 @@
 
 日常只需：编辑 → Git 提交 → 推送 `main`。GitHub Actions 的 **Build and deploy** 自动构建并更新网站。Obsidian 不会因为保存文件就自动提交 Git，可以继续使用你习惯的 Git 客户端。
 
-新文章可直接创建 Markdown 并填写 front matter，或者安装与 `.hugo-version` 一致的 Hugo extended 后运行：
+新文章有两种快速创建方式：
+
+1. **纯 Obsidian 内创建**：在 `content/post/<分类>/` 下新建目录和 `index.md`，用 Obsidian 内置“模板”插件插入 [docs/templates/blog-post.md](templates/blog-post.md)（仓库已通过 `.obsidian/templates.json` 自动指向该目录）。
+2. **命令行创建**：安装与 `.hugo-version` 一致的 Hugo extended 后运行：
 
 ```sh
 hugo new content post/think/my-article/index.md
 ```
+
+（会自动生成带 `slug` 和当前时间戳的 Front Matter。）
 
 建议新文章采用 Hugo 原生 page bundle：
 

@@ -1,10 +1,10 @@
 ---
-title: '{{ .File.ContentBaseName | replaceRE "-" " " | title }}'
+title: "{{ .File.ContentBaseName | replaceRE "-" " " | title }}"
 description: ""
-date: '{{ .Date }}'
-lastmod: '{{ .Date }}'
+date: "{{ .Date }}"
+lastmod: "{{ .Date }}"
+slug: "{{ .File.ContentBaseName }}"
 categories: []
-draft: true
 tags: []
+draft: true
 ---
-
