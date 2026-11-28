@@ -1,0 +1,167 @@
+---
+title: "一次 macOS 网络全链路排障：企业 VPN 与 Clash 多网卡共存、5GHz 信道调优与 Tailscale 避坑"
+description: "记录一次从企业 VPN（飞连）与 Clash Verge Rev 冲突出发，顺藤摸瓜排查出代理套娃、多扩展坞网卡切换、百兆降速、2.4GHz 粘连、macOS 5GHz 跨信道跳频尖峰与 Tailscale 网段冲突的完整过程。"
+date: "2026-11-29T00:55:00+08:00"
+lastmod: "2026-11-29T00:55:00+08:00"
+categories: ["网络"]
+tags: ["macOS", "Clash", "VPN", "Wi-Fi", "Tailscale", "网络排障"]
+slug: "macos-clash-feilian-multi-nic-wifi-tuning"
+draft: false
+---
+
+最近这台 MacBook 在公司和家里来回切换办公时，网络一直不太安分：远程连上企业 VPN（飞连）后再开 Clash Verge Rev，访问外网动不动延迟飙升甚至握手断开；到了晚上在家用 300M 电信宽带，网页和测速也总觉得发粘。趁着周末，我从 Clash 配置一路查到路由表、网卡协商速率、路由器 5GHz 信道和 Tailscale，把这一串相互叠加的问题逐层拆开了。
+
+## 一、先查清楚：飞连和 Clash 到底在打什么架
+
+我本机用的是 Clash Verge Rev（内核 `verge-mihomo`），之前已经按常规建议关掉了 TUN 模式，只保留系统代理（`127.0.0.1:7897`），避免和飞连抢虚拟网卡。但实际跑 `netstat -rn -f inet` 和 `route -n get <代理节点IP>` 后，还是发现了四个藏得很深的问题：
+
+1. **代理流量被“套娃”进了企业 VPN**：飞连的虚拟网卡 `utun11` 下发了覆盖整个 IPv4 地址空间的分段路由（`1/8`、`2/7`、`4/6`、`8/5`、`16/4`、`32/3`、`64/2`、`128.0/1`），优先级高于物理网卡的 `default`。结果 Clash 连向海外代理节点的流量也被先封装进了 `utun11`，再绕公司出口出去——实测到同一个代理节点，走 `utun11` 延迟 **208~243 ms**（MTU 还被压到 1400），而直接从家里物理网卡出去只要 **157 ms**，日志里甚至出现过 `tls handshake eof`。
+2. **之前写的增强覆写配置 `Merge.yaml` 根本没生效**：文件虽然改过，但没有重新触发 Clash Verge 生成运行时配置，导致 `ipv6: true` 依然开着，保活参数和前置直连规则一条没合进去。
+3. **系统代理绕过列表（Bypass）与兜底策略不同步**：`system_proxy_bypass` 漏掉了飞连鉴权和部分办公业务域名及专网段（`100.64.0.0/10`、`30.100.0.0/14`），而 `漏网之鱼` 策略组默认走代理，一旦漏网域名进了 `7897` 端口就会被发去海外节点。
+4. **DNS 互相牵制**：飞连在 `utun11` 注入了高优先级 `127.0.0.1:53`（状态偶发 `Not Reachable`），而 Clash 默认 `nameserver` 只配了 `[system]`，飞连一抖动，所有常规解析就跟着卡顿。
+
+## 二、多扩展坞、多办公地点下的共存方案选择
+
+要打破“套娃”，核心思路很明确：**保持 Clash TUN 关闭，只让代理节点的出站流量直出物理网卡，而 `DIRECT` 流量不绑网卡、继续遵循系统路由表走飞连访问公司内网。**
+
+麻烦在于我的使用场景不止一张网卡——家里有线扩展坞是 `en10`，公司主力扩展坞是 `en14`，另一处扩展坞是 `en13`，拔掉线用 Wi-Fi 是 `en0`。如果在 Clash 全局顶层写死 `interface-name`，不仅切网卡会断网，还会把 `DIRECT` 内网流量也强行绕开飞连。
+
+对比了几种常见做法：
+
+| 方案 | 原理 | 优点 | 代价 |
+| :--- | :--- | :--- | :--- |
+| **Shadowrocket（小火箭）** | macOS 上走纯 VPN/TUN | 不开飞连时省心 | 与飞连双 `utun` 互抢路由和 DNS，无法共存 |
+| **系统层自动动态路由** | `LaunchDaemon` 监听网络变更，给节点 IP 刷静态路由指到当前物理网关 | 不挑任意新扩展坞、零切换延迟、界面干净 | 需一次 `sudo`；以后若换大型机场（大量域名/动态 IP）维护复杂 |
+| **Clash `Script.js` 多网卡 `fallback`** | 在扩展脚本里为订阅派生多物理出口副本，交给 `fallback` 自动切活 | 免 `sudo`、不改系统、天然兼容未来换机场 | 策略组会多出带 `[en10]`/`[en14]`/`[en0]` 后缀的节点 |
+
+考虑到免 `sudo` 和后续换订阅的兼容性，我最终选了 **`Script.js` 多网卡 `fallback` 方案**，并顺手把原 `Merge.yaml` 的优化统一迁入 `Script.js` 做增量合并（避免 YAML 嵌套覆写把原有的海外代理 DoH 策略冲掉）。
+
+关键实现逻辑大致如下（以下域名和 IP 均为脱敏示例）：
+
+```js
+// 按常用优先级排列物理网卡，末尾保留原始未绑定节点做兜底
+const PHYSICAL_IFACES = ["en10", "en14", "en13", "en0"];
+
+function main(config) {
+  // 1. 关闭 IPv6，开启连接并发与保活，减少切网后的半开死连接
+  config["ipv6"] = false;
+  config["tcp-concurrent"] = true;
+  config["keep-alive-idle"] = 60;
+  config["keep-alive-interval"] = 15;
+  config["find-process-mode"] = "strict";
+
+  // 2. DNS 增量优化：国内与默认升级 DoH + system 兜底，保留原有海外代理 DoH
+  config.dns = config.dns || {};
+  config.dns["ipv6"] = false;
+  config.dns["cache-algorithm"] = "arc";
+  config.dns["proxy-server-nameserver"] = [
+    "https://223.5.5.5/dns-query",
+    "https://1.12.12.12/dns-query",
+  ];
+  config.dns["nameserver"] = [
+    "https://dns.alidns.com/dns-query",
+    "https://doh.pub/dns-query",
+    "system",
+  ];
+
+  // 3. 为每个 proxy-provider 派生共享本地缓存的 file provider，分别绑定物理网卡
+  const providers = config["proxy-providers"] || {};
+  const derivedNames = [];
+  const baseNames = Object.keys(providers);
+
+  for (const baseName of baseNames) {
+    const base = providers[baseName];
+    if (base.type === "http" && base.proxy === "DIRECT") {
+      base.proxy = "全球代理"; // 订阅更新改走代理，不经飞连明文拉取
+    }
+    const basePath = base.path || `./proxy_providers/${baseName}.yaml`;
+    for (const iface of PHYSICAL_IFACES) {
+      const name = `${baseName}-${iface}`;
+      providers[name] = {
+        type: "file",
+        path: basePath,
+        "health-check": { enable: false }, // 交给 fallback 组统一测活，避免重复探测
+        override: Object.assign({}, base.override || {}, {
+          "interface-name": iface,
+          "additional-suffix": ` [${iface}]`,
+        }),
+      };
+      derivedNames.push(name);
+    }
+  }
+
+  // 4. 将「自动选择」改为真正的 fallback 故障转移组，并置顶加入「手动切换」
+  for (const group of config["proxy-groups"] || []) {
+    if (group.name === "自动选择") {
+      group.type = "fallback";
+      group.url = "https://cp.cloudflare.com/generate_204";
+      group.interval = 15;
+      group.timeout = 2000;
+      group.lazy = false;
+      group.use = [...derivedNames, ...baseNames];
+    } else if (group.name === "手动切换") {
+      group.proxies = ["自动选择"];
+      group.use = [...derivedNames, ...baseNames];
+    }
+  }
+
+  return config;
+}
+```
+
+落地时踩了两个很隐蔽的小坑，值得记一下：
+- **旧选中记录把 `fallback` 锁死了**：重启 Clash Verge 后，通过 Mihomo Unix Socket 查 `自动选择` 状态，发现 `"fixed"` 字段被 `profiles.yaml` 里残留的旧选中项锁死在了原来的未绑定节点上，导致 `fallback` 不会自动切换。删掉 `profiles.yaml` 里 `自动选择` 的旧选中项、并在 `verge.yaml` 开启 `auto_close_connection: true` 后才真正生效。
+- **基础 `config.yaml` 会覆盖脚本里的顶层 `ipv6: false`**：需要在 Clash Verge 的基础设置里同步把 `ipv6` 设为 `false`。
+
+改完后实测 Mihomo 内部测速：
+- 家里有线 `[en10]` 直出：**151 ms**（自动命中）
+- 家里 Wi-Fi `[en0]` 直出：**152 ms**
+- 未绑网卡走飞连套娃：**208 ms**（退居最后兜底）
+
+拔掉有线切回 Wi-Fi 后再查接口状态，`自动选择` 自动无缝切到了 `[en0]`。同时我还顺手做了两项开发侧收尾：
+- 在 `~/.gitconfig` 里加了 `[http "https://github.com"] proxy = http://127.0.0.1:7897`，只代理 GitHub，不影响公司内网 Git 和 Gitee；
+- 在 `~/.zshrc` 里加了带完整 `NO_PROXY` 的 `proxy_on` / `proxy_off` 快捷函数，终端按需开关代理。
+
+## 三、顺藤摸瓜：家里 300M 宽带晚上为什么还是慢？
+
+Clash 冲突解决后，我又测了一次家里的网速，结果连续挖出四个意料之外的物理层和系统层问题：
+
+### 1. 千兆有线网卡掉速到百兆，且服务顺序排在 Wi-Fi 下面
+看 `ifconfig en10` 发现，手头这只千兆 USB 网卡（AX88179A）在家只协商成了 `100baseTX <full-duplex>`（百兆），多半是网线或光猫百兆口的问题。而且在 macOS 的「网络 → 设定服务顺序」里，Wi-Fi 原本排在所有有线网卡上面，导致插着扩展坞时系统默认流量和飞连依然在走 Wi-Fi。把几个有线网卡统一拖到 Wi-Fi 上方，并把各网卡的 IPv6 改为「仅链路本地（Link-local）」后，路由行为就干净多了。
+
+### 2. Mac 一直粘在 2.4GHz（协商速率仅 77 Mbps）
+拔掉有问题的网线切到 Wi-Fi 后，用 `system_profiler SPAirPortDataType` 一看，直接破案：
+- 当前连的是小米 BE3600 的 **2.4GHz（20MHz，信道 6）**，物理协商速率只有 **77 Mbps**（实际有效吞吐仅 35~45 Mbps），底噪高达 **`-80 dBm`**，旁边还有邻居的信道 4 同频干扰。
+- 而路由器后台其实早就关了双频合一，旁边的 **5GHz**（底噪 `-91 dBm`）一直空着，只是 Mac 之前连错了 2.4G 的 SSID。
+
+切到 5GHz 并关闭旧 2.4G SSID 的自动加入后，物理协商速率立刻从 **77 Mbps 跳到了 360 Mbps**。
+
+### 3. 5GHz 信道 48 触发 macOS AWDL 跨信道跳频尖峰
+切到 5GHz 信道 48（80MHz）后，ping 小米路由器（`192.168.31.1`）依然每隔几秒出现一次 **`39~50 ms`** 的延迟尖峰。这是 macOS 的一个经典现象：苹果的隔空投送、接力和随航（`awdl0`）固定在 **5GHz 信道 149** 扫描，路由器落在信道 48 时，Mac 网卡会周期性离频去 149 扫描，造成抖动。
+
+把小米 BE3600 的 5G 信道手动锁定到 **`149`**（频宽 `80MHz`）并保存后，效果立竿见影：
+
+| 指标 | 信道 48（改前） | 信道 149（改后） |
+| :--- | :--- | :--- |
+| 底噪 | `-84 dBm` | **`-88 dBm`** |
+| Ping 路由器 (`192.168.31.1`) | `3.8 ~ 50.9 ms`（抖动 **18.7 ms**） | **`3.0 ~ 6.2 ms`（抖动 0.96 ms）** |
+| Clash 访问 Google (`/generate_204`) | `0.92 ~ 1.13 s` | **`0.61 s`** |
+
+### 4. 为什么两个测速站都不高？
+改完信道后，我在浏览器跑了 Cloudflare Speedtest 和 Speedtest，发现两边都不算高。抓下来分别测了一遍才看明白——**这两个测速站当时一个都没测到我家的 300M 宽带**：
+- `speed.cloudflare.com` 走了 Clash 代理，测的是晚上 23 点电信普通民用宽带到美西节点的晚高峰单线程速度（仅 300~900 KB/s），属于国际出口拥堵；
+- 国内直连和 `speedtest.net` 在飞连开着时全部进了 `utun11`，被公司 VPN 网关限速在了 ~3.4~4.4 MB/s（约 30~35 Mbps）。晚上在家不连公司内网时断开飞连，国内直连带宽才会真正释放出来。
+
+## 四、最后顺手理清 Tailscale 与两地家庭组网
+
+本机还装着 Tailscale，之前遇到过网段冲突。跑 `tailscale debug prefs` 一看，问题也很直观：
+- `"RouteAll": true`（开启了接受远端子网路由）：如果两地家庭路由器都用默认网段（如 `192.168.1.0/24` 或 `192.168.31.0/24`），或者远端广播了和公司重合的 `10.x.x.x`，一开 Tailscale 就会直接撞路由；
+- `"CorpDNS": true`（开启了 MagicDNS）：同时开飞连时会和 `utun11` 抢系统 DNS。
+
+要把远程家里和当前房间的网络干净打通，步骤其实很简单：
+1. **先错开网段**：当前房间保持 `192.168.31.0/24`，把远程家里主路由的 LAN 网段改成独立段（例如 `192.168.88.0/24`），避开 `192.168.1.x`、`192.168.31.x` 和公司 `10.x.x.x`；同时因为 `192.168.0.0/16` 本就在 Clash 的直连与 Bypass 里，完全不会误走代理。
+2. **远程家里放一台常开设备做 Subnet Router**：开启 IP 转发并执行 `tailscale up --advertise-routes=192.168.88.0/24`，在管理台批准路由并关闭密钥过期。
+3. **本机共存设置**：需要连远程家里时，Mac 上保持 `Accept Routes` 开启、关闭 `Accept DNS`（避免和飞连抢 DNS），并打开 `ExitNodeAllowLANAccess`。
+4. **确认是否走中继**：用 `tailscale ping 100.x.x.x` 看回包——前 1~2 个包走 `via DERP(...)` 正常，后面切到 `via <对方公网IP:端口>` 就说明 P2P 直连打洞成功；如果一直停留在 `DERP`，再检查两端 UPnP、NAT 类型（`tailscale netcheck`）或考虑自建国内 DERP 兜底。
+
+这一轮查下来，最大的体会是：**网络卡顿很少是单一原因造成的**。这次同时叠了“飞连路由套娃 + Clash 旧配置未生效 + 有线掉百兆 + Wi-Fi 粘在 2.4G + 5G 信道 48 触发 AWDL 跳频 + 飞连限速国内直连”六层因素。一层层用 `route`、`ifconfig`、`system_profiler` 和分路径测速把变量拆开，每个问题其实都很明确，改完之后的体验差异也一目了然。
