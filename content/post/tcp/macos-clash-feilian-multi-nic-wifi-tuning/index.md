@@ -1,15 +1,19 @@
 ---
-title: "一次 macOS 网络全链路排障：企业 VPN 与 Clash 多网卡共存、5GHz 信道调优与 Tailscale 避坑"
-description: "记录一次从企业 VPN（飞连）与 Clash Verge Rev 冲突出发，顺藤摸瓜排查出代理套娃、多扩展坞网卡切换、百兆降速、2.4GHz 粘连、macOS 5GHz 跨信道跳频尖峰与 Tailscale 网段冲突的完整过程。"
+title: "macOS 代理与企业 VPN 共存（下）：多网卡防套娃、5GHz 调优与 Tailscale 避坑"
+description: "承接上篇企业 VPN 与 Clash 共存基础配置，继续排查并解决代理流量被 VPN 路由套娃、多扩展坞网卡自动切换、2.4GHz 粘连与 5GHz 信道 149 调优，以及 Tailscale 子网冲突。"
 date: "2026-11-29T00:55:00+08:00"
-lastmod: "2026-11-29T00:55:00+08:00"
+lastmod: "2026-11-29T01:22:00+08:00"
 categories: ["网络"]
-tags: ["macOS", "Clash", "VPN", "Wi-Fi", "Tailscale", "网络排障"]
+tags: ["macOS 代理与 VPN 共存", "macOS", "Clash Verge Rev", "Mihomo", "VPN", "Wi-Fi", "Tailscale", "网络排障"]
 slug: "macos-clash-feilian-multi-nic-wifi-tuning"
 draft: false
 ---
 
-最近这台 MacBook 在公司和家里来回切换办公时，网络一直不太安分：远程连上企业 VPN（飞连）后再开 Clash Verge Rev，访问外网动不动延迟飙升甚至握手断开；到了晚上在家用 300M 电信宽带，网页和测速也总觉得发粘。趁着周末，我从 Clash 配置一路查到路由表、网卡协商速率、路由器 5GHz 信道和 Tailscale，把这一串相互叠加的问题逐层拆开了。
+> **系列目录：macOS 代理与企业 VPN 共存**
+> - **上篇**：[Clash 规则迁移与 DNS 分流](/posts/macos-clash-vpn-split-dns/)
+> - **下篇（本文）**：多网卡防套娃、5GHz 调优与 Tailscale 避坑
+
+在[上篇](/posts/macos-clash-vpn-split-dns/)里，我把个人代理迁到了 Clash Verge Rev，关掉 TUN 模式改用系统代理，并补齐了 DNS 分流。不过后来这台 MacBook 在公司和家里来回切换办公时，网络还是出现了新的波动：远程连上企业 VPN（飞连）后再开 Clash，访问外网动不动延迟飙升甚至握手断开；到了晚上在家用 300M 电信宽带，网页和测速也总觉得发粘。趁着周末，我从 Clash 配置一路查到路由表、网卡协商速率、路由器 5GHz 信道和 Tailscale，把这一串相互叠加的问题逐层拆开了。
 
 ## 一、先查清楚：飞连和 Clash 到底在打什么架
 

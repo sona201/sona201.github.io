@@ -1,13 +1,17 @@
 ---
-title: "在 macOS 上让企业 VPN 与 Clash 共存"
+title: "macOS 代理与企业 VPN 共存（上）：Clash 规则迁移与 DNS 分流"
 description: "记录 macOS 企业 VPN 与 Clash 共存的配置过程，以及 Claude 规则前置、服务 DNS 策略补齐、订阅更新和实际连接验证。"
 date: "2026-10-21T00:00:00+08:00"
-lastmod: "2026-10-24T00:00:00+08:00"
+lastmod: "2026-11-29T01:22:00+08:00"
 categories: ["网络"]
-tags: ["macOS", "Clash Verge Rev", "Mihomo", "VPN", "DNS"]
+tags: ["macOS 代理与 VPN 共存", "macOS", "Clash Verge Rev", "Mihomo", "VPN", "DNS"]
 slug: "macos-clash-vpn-split-dns"
 draft: false
 ---
+
+> **系列目录：macOS 代理与企业 VPN 共存**
+> - **上篇（本文）**：Clash 规则迁移与 DNS 分流
+> - **下篇**：[多网卡防套娃、5GHz 调优与 Tailscale 避坑](/posts/macos-clash-feilian-multi-nic-wifi-tuning/)
 
 我的 Mac 需要同时访问公司内网、国内网站和海外服务。在家要连接企业 VPN，在公司使用办公网络；个人代理原先使用 Shadowrocket。麻烦出在切换网络时：有时公司页面打不开，有时多个网站同时异常，重开两个客户端后又恢复了。
 
