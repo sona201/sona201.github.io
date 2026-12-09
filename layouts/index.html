@@ -6,21 +6,66 @@
     {{ $filtered := ($pages | intersect $notHidden) }}
     {{ $pag := .Paginate ($filtered) }}
 
-    <header class="collection-header">
-        <div class="collection-heading">
-            <h1 class="collection-title">最新文章</h1>
-            <p class="collection-count">{{ len $filtered }} 篇文章</p>
-        </div>
-    </header>
+    {{- $catCount := 0 -}}
+    {{- range .Site.Taxonomies.categories -}}
+        {{- if gt (len (.Pages | intersect $filtered)) 0 -}}{{- $catCount = add $catCount 1 -}}{{- end -}}
+    {{- end -}}
+    {{- $tagCount := 0 -}}
+    {{- range .Site.Taxonomies.tags -}}
+        {{- if gt (len (.Pages | intersect $filtered)) 0 -}}{{- $tagCount = add $tagCount 1 -}}{{- end -}}
+    {{- end -}}
 
-    <section class="editorial-article-list">
+    {{ if eq $pag.PageNumber 1 }}
+        <header class="home-masthead">
+            <div class="home-masthead__identity">
+                {{- with .Site.Params.sidebar.avatar -}}
+                    {{- if (default true .enabled) -}}
+                        {{- if .local -}}
+                            {{- with resources.Get .src -}}
+                                {{- $avatar := .Resize "160x" -}}
+                                <img class="home-masthead__avatar" src="{{ $avatar.RelPermalink }}" width="{{ $avatar.Width }}" height="{{ $avatar.Height }}" alt="{{ $.Site.Title }} 的头像">
+                            {{- end -}}
+                        {{- else -}}
+                            <img class="home-masthead__avatar" src="{{ .src }}" width="48" height="48" alt="{{ $.Site.Title }} 的头像">
+                        {{- end -}}
+                    {{- end -}}
+                {{- end -}}
+                <div>
+                    <h1 class="home-masthead__title">{{ .Site.Title }}</h1>
+                    {{ with .Site.Params.sidebar.subtitle }}
+                        <p class="home-masthead__subtitle">{{ . }}</p>
+                    {{ end }}
+                </div>
+            </div>
+            <div class="home-masthead__meta">
+                <a href="{{ "archives/" | relURL }}">{{ len $filtered }} 篇文章</a>
+                <span class="dot" aria-hidden="true">·</span>
+                <a href="{{ "categories/" | relURL }}">{{ $catCount }} 个分类</a>
+                <span class="dot" aria-hidden="true">·</span>
+                <a href="{{ "tags/" | relURL }}">{{ $tagCount }} 个标签</a>
+                {{- range .Site.Menus.social -}}
+                    <span class="dot" aria-hidden="true">·</span>
+                    <a href="{{ .URL }}"{{ if eq (default true .Params.newTab) true }} target="_blank" rel="noopener"{{ end }}>{{ .Name }} ↗</a>
+                {{- end -}}
+            </div>
+        </header>
+    {{ else }}
+        <header class="collection-header">
+            <div class="collection-heading">
+                <h1 class="collection-title">最新文章</h1>
+                <p class="collection-count">第 {{ $pag.PageNumber }} 页 / 共 {{ len $filtered }} 篇</p>
+            </div>
+        </header>
+    {{ end }}
+
+    <section class="editorial-article-list" aria-label="最新文章">
         {{ range $pag.Pages }}
             {{ $image := partialCached "helper/image" (dict "Context" . "Type" "articleList") .RelPermalink "articleList" }}
             <article class="editorial-article">
                 <div class="editorial-article__body">
                     <div class="editorial-article__meta">
-                        {{ with .Params.categories }}
-                            <span>{{ index . 0 }}</span>
+                        {{ with .GetTerms "categories" }}
+                            <span>{{ (index . 0).LinkTitle }}</span>
                             <span class="dot">·</span>
                         {{ end }}
                         <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>

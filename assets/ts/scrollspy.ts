@@ -43,7 +43,10 @@ function buildIdToNavigationElementMap(navigation: NodeListOf<Element>): IdToEle
 
 function computeOffsets(headers: NodeListOf<Element>) {
     let sectionsOffsets = [];
-    headers.forEach((header: HTMLElement) => { sectionsOffsets.push({ id: header.id, offset: header.offsetTop }) });
+    const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    headers.forEach((header: HTMLElement) => {
+        sectionsOffsets.push({ id: header.id, offset: header.getBoundingClientRect().top + scrollY });
+    });
     sectionsOffsets.sort((a, b) => a.offset - b.offset);
     return sectionsOffsets;
 }
@@ -128,6 +131,8 @@ function setupScrollspy() {
     }
 
     window.addEventListener("resize", debounced(resizeHandler));
+    window.addEventListener("load", debounced(resizeHandler), { once: true });
+    scrollHandler();
 }
 
 export { setupScrollspy };

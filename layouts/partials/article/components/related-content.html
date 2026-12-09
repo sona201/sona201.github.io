@@ -1,0 +1,18 @@
+{{ $related := (where (.Site.RegularPages.Related .) "Params.hidden" "!=" true) | first 5 }}
+{{ with $related }}
+<aside class="related-content--wrapper" aria-label="{{ T "article.relatedContent" }}">
+    <h2 class="section-title">{{ T "article.relatedContent" }}</h2>
+    <ul class="related-list">
+        {{ range . }}
+            <li class="related-list__item">
+                <a class="related-list__link" href="{{ .RelPermalink }}">
+                    <span class="related-list__title">{{ .Title }}</span>
+                    {{ if not .Date.IsZero }}
+                        <time class="related-list__meta" datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>
+                    {{ end }}
+                </a>
+            </li>
+        {{ end }}
+    </ul>
+</aside>
+{{ end }}

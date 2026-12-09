@@ -1,9 +1,21 @@
+<div class="reading-progress" aria-hidden="true">
+    <div class="reading-progress__bar"></div>
+</div>
 <div class="reading-tools" role="group" aria-label="阅读辅助" hidden>
-    <span class="reading-tools__label">阅读辅助</span>
-    <div class="reading-tools__buttons">
-        <button type="button" data-reading-option="focus" aria-pressed="false" title="隐藏侧栏，集中阅读正文；Esc 退出">专注模式</button>
-        <button type="button" data-reading-option="guide" aria-pressed="false" title="突出当前段落；鼠标指向段落或用 Alt + 上下方向键切换">段落导读</button>
-        <button type="button" data-reading-option="bionic" aria-pressed="false" title="加粗英文词首，中文保持原样">英文词首加粗</button>
+    <div class="reading-tools__inner">
+        <div class="reading-tools__buttons">
+            <button type="button" data-reading-option="focus" aria-pressed="false" title="隐藏导航与侧栏，进入中文沉浸阅读；Esc 退出">专注模式</button>
+            <button type="button" data-reading-option="spotlight" aria-pressed="false" title="突出当前段落、柔化其余段落；鼠标指向或 Alt + 上下方向键切换">段聚焦</button>
+        </div>
+        <div class="reading-tools__focus-extras">
+            <button type="button" data-reading-option="serif" aria-pressed="false" title="在黑体与宋体之间切换">宋体</button>
+            <button type="button" data-reading-option="warm" aria-pressed="false" title="切换柔和暖纸底色">暖纸</button>
+            <div class="reading-tools__font-size" role="group" aria-label="正文字号">
+                <button type="button" data-reading-size="decrease" aria-label="减小字号" title="减小字号">A-</button>
+                <button type="button" data-reading-size="increase" aria-label="增大字号" title="增大字号">A+</button>
+            </div>
+            <span class="reading-tools__progress" aria-hidden="true">0%</span>
+        </div>
     </div>
     <span class="reading-tools__status" role="status" aria-live="polite"></span>
 </div>
