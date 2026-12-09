@@ -1,8 +1,8 @@
 ---
 title: "重新配置鼠须管：小鹤双拼、万象模型和候选框"
-description: "记录小鹤双拼、万象模型、英文输入和候选框调整，以及 Mac 通讯录与飞书联系人姓名导入词库的过程。"
+description: "记录小鹤双拼、万象模型、英文输入、明暗候选框调整，以及通讯录与飞书联系人词库解耦同步的过程。"
 date: "2024-01-14T17:50:26+08:00"
-lastmod: "2026-11-08"
+lastmod: "2026-12-07"
 categories: ["tools"]
 tags: ["RIME", "鼠须管", "小鹤双拼", "输入法", "macOS"]
 slug: "rime-macos-install"
@@ -13,7 +13,7 @@ draft: false
 
 配置好以后，又碰到了几个具体问题。比如输入英文缩写 `sdp`，候选框里却出现了 `sai p` 和“赛跑”；换上搜狗配色之后，也没有得到搜狗那种向下展开的候选框。这些问题涉及的配置其实不在同一个地方，正好一起记下来。
 
-基础配置对应 **2026 年 10 月 26 日**的使用状态：鼠须管 Squirrel 1.1.2，内置 librime 1.16.0，使用雾凇词库、小鹤双拼和万象模型。**11 月 8 日**又补充了 Mac 通讯录和飞书联系人姓名的导入记录。文章沿用以前安装笔记的地址，后续有调整再接着更新。
+基础配置对应 **2026 年 10 月 26 日**的使用状态：鼠须管 Squirrel 1.1.2，内置 librime 1.16.0，使用雾凇词库、小鹤双拼和万象模型。**11 月 8 日**补充了 Mac 通讯录和飞书联系人姓名的导入记录；**12 月 7 日**又做了一次整体整理，把联系人改成外层包装词库解耦上游，精简了备用方案和右 Shift 切换，并补齐了深色候选框、用户词频同步与联系人更新脚本。文章沿用以前安装笔记的地址，后续有调整再接着更新。
 
 ## 先把小鹤双拼配好
 
@@ -44,13 +44,12 @@ bash rime-install iDvel/rime-ice:others/recipes/config:schema=double_pinyin_flyp
 patch:
   schema_list:
     - schema: double_pinyin_flypy
-    - schema: rime_ice
   menu/page_size: 5
   ascii_composer/switch_key/Shift_L: commit_code
-  ascii_composer/switch_key/Shift_R: commit_code
+  ascii_composer/switch_key/Shift_R: noop
 ```
 
-这里启用了小鹤双拼和雾凇全拼。全拼留作备用，平时在方案选单里选择小鹤。`menu/page_size: 5` 表示每页五个候选，后面两个设置则让左右 Shift 都可以切换中英文。
+10 月初配时还在 `schema_list` 里留过一份 `rime_ice` 全拼备用，后来发现每次重新部署都要为全拼多编译一套主棱镜，而且全拼那边没有挂万象模型，真切过去体验也不一致。平时遇到不会拆双拼的生僻字，直接用小鹤下的 `uU` 部件反查就够了，因此 12 月整理时只保留了 `double_pinyin_flypy`。`menu/page_size: 5` 表示每页五个候选；中英文切换则改成只用左 Shift（`commit_code`），右 Shift 设为 `noop`，避免按住右 Shift 输入大写字母或符号、临时松手时误切输入状态。
 
 选择方案可以按 **Control + 反引号**，也可以按 F4；Mac 上是否要配合 Fn，取决于功能键设置。选择结果会保存在 `user.yaml` 中，不需要手工修改它。
 
@@ -70,9 +69,9 @@ patch:
     __include: radical_pinyin.schema.yaml:/algebra_double_pinyin_flypy
 ```
 
-这两个代码块对应两个文件。合并其他配置时，每个文件只保留一个顶层 `patch:`，把条目放到它下面即可。
+这两个代码块对应两个文件。后面接入英文联系人包装词库时，还会在 `melt_eng.custom.yaml` 的同一个 `patch:` 下再加一行 `translator/dictionary: my_melt_eng`。合并其他配置时，每个文件只保留一个顶层 `patch:`，把条目放到它下面即可。
 
-配好后，输入 `nihc`，候选框上面显示的是 `ni hao`，下面可以选择“你好”。把双拼转换成完整拼音显示，是小鹤方案里 `translator/preedit_format` 做的事情。以后换模型或者换颜色，都不用动这部分。实际词库仍然是 `dictionary: rime_ice`。
+配好后，输入 `nihc`，候选框上面显示的是 `ni hao`，下面可以选择“你好”。把双拼转换成完整拼音显示，是小鹤方案里 `translator/preedit_format` 做的事情。以后换模型或者换颜色，都不用动这部分。底层主词库来自雾凇的 `rime_ice`（后面挂联系人时在外层包了一层 `my_rime_ice`）。
 
 改完配置，需要让鼠须管重新部署。在菜单中选择“重新部署”，或者在鼠须管运行时执行：
 
@@ -80,7 +79,7 @@ patch:
 "/Library/Input Methods/Squirrel.app/Contents/MacOS/Squirrel" --reload
 ```
 
-`build/` 里的文件是部署结果，可以用来检查配置有没有生效，但不要直接在那里修改。下一次部署会重新生成它们。
+这里要注意，`--reload` 和 `--sync` 都是通过 macOS 的分布式通知发给正在运行的鼠须管进程。如果鼠须管当时没有运行，或者命令跑在禁止进程间通知的沙盒环境里，通知不会送达，命令本身仍可能返回 `0`。`build/` 里的文件才是实际部署结果，改完配置后可以顺手核对一下里面的内容和时间戳，但不要直接修改 `build/`，下一次部署会重新生成它们。
 
 ## 输入英文时，空格和回车不一样
 
@@ -93,18 +92,25 @@ patch:
 | 输入后的操作 | 输出 | 接下来是什么状态 |
 | --- | --- | --- |
 | `sdp` 后按 Enter | `sdp` | 仍然是中文 |
-| `sdp` 后轻按 Shift | `sdp` | 切到英文 |
-| `sdp` 后按空格 | 赛跑 | 仍然是中文 |
+| `sdp` 后轻按左 Shift | `sdp` | 切到英文 |
+| `sdp` 后按空格（未加自定义短语时） | 赛跑 | 仍然是中文 |
 
-所以，中文里临时穿插一个缩写，打完后按回车就可以了，下一段中文接着输入。如果接下来要写一段英文，再按 Shift 切过去，写完后按 Shift 切回来。
+所以，中文里临时穿插一个陌生缩写，打完后按回车就可以了，下一段中文接着输入。如果接下来要写一段英文，再按左 Shift 切过去，写完后按左 Shift 切回来。
 
-这是因为当前方案把 Enter 绑定为 `commit_raw_input`，也就是输出原始输入；空格则确认当前候选。Shift 用的是前面配置的 `commit_code`，会先输出原始输入，再切换输入状态。它们处理的是不同的东西。
+这是因为当前方案把 Enter 绑定为 `commit_raw_input`，也就是输出原始输入；空格则确认当前候选。左 Shift 用的是前面配置的 `commit_code`，会先输出原始输入，再切换输入状态。它们处理的是不同的东西。
 
 这也解释了为什么输入 `nihc` 后按 Enter，得到的是 `nihc`，而不是“你好”。要输入中文候选，按空格；要输出 `ni hao` 这样的完整拼音，才用 **Control + Enter**。
 
 中英混输本身已经启用了，方案里挂载了 `melt_eng` 英文翻译器和 `cn_en` 中英混合词汇。例如输入 `hello`，首选就是 `hello`，按空格后仍留在中文状态，不用来回切换。陌生缩写和已有英文单词的区别，主要在于词库能不能找到对应候选，以及它和拼音是否重码。雾凇作者也专门写过[英文输入体验的说明](https://dvel.me/posts/make-rime-en-better/)。
 
-如果一个缩写经常用，可以把它加进英文词库，或者写进小鹤的 `custom_phrase_double.txt`。全拼使用的是另一个文件 `custom_phrase.txt`，不要改错。10 月那次没有添加 `sdp` 词条，也没有调整中英文权重。
+如果一个缩写经常用，写进小鹤的 `custom_phrase_double.txt` 比塞进 `melt_eng` 英文词库更合适（全拼使用的是另一个文件 `custom_phrase.txt`，不要改错）。小鹤方案里的 `custom_phrase` 翻译器默认带有 `initial_quality: 99` 且关闭了前缀补全（`enable_completion: false`）。12 月整理时在 `custom_phrase_double.txt` 中加入了 `sdp`：
+
+```text
+# 小鹤双拼自定义短语：短语<Tab>编码<Tab>权重
+sdp	sdp	100
+```
+
+这样单打三码 `sdp` 时首选直接是 `sdp`，按空格就能上屏，“赛跑”退到次选；继续打完四码 `sdpc`（`sai pao`）时又不会触发前缀补全，首选仍然是“赛跑”，比往英文词库里加短词更干净。
 
 另外几个日常操作也顺手记在这里：数字 `1`–`5` 选本页候选，`-` 和 `=` 翻页，Esc 取消输入。Tab 和 Shift + Tab 用来移动到下一个、上一个音节，不是补全；Option + 左右方向键也可以按音节移动。Control + Shift + 3 切换中英文标点，Control + Shift + 4 切换简繁体。
 
@@ -158,36 +164,67 @@ ExampleName	examplename	100
 
 中文读音先由 macOS 的转写功能生成，再补上姓氏和常见多音字的读音规则。这里不能把自动转写当成人名读音的最终确认；有歧义的姓名先保留备选读音，日后再按本人读法修正。另一个细节是 `ü`，去掉声调时仍要保留它和 `u` 的区别，再转成词库使用的 `v`，例如“吕”是 `lv`。
 
-词库文件放好以后，还要挂到入口词库里。本次在 `rime_ice.dict.yaml` 的 `import_tables` 中加入两份中文词库，保留原有条目：
+词库文件放好以后，还要挂到入口词库里。11 月导入时，我是直接改了 `rime_ice.dict.yaml` 和 `melt_eng.dict.yaml` 的 `import_tables`。这两个文件属于雾凇上游配置，每次更新雾凇都有被覆盖的风险，需要人工检查四份联系人词库是否还在。
+
+**12 月 7 日**整理时把这一层解耦了：先把 `rime_ice.dict.yaml` 和 `melt_eng.dict.yaml` 恢复成上游原版（核对了备份里的原始 SHA-256），再新建两份自己的外层包装词库来 `import_tables`。
+
+这里实际踩到了 `librime` 的一个机制：**`import_tables` 不会递归展开子词库里的 `import_tables`**。如果外层只写 `- rime_ice`，编译器只会读入 `rime_ice.dict.yaml` 本身末尾那几十行字母数字词条，不会把里面的 `cn_dicts/8105`、`cn_dicts/base`、`cn_dicts/tencent` 带进来（编出来的 `my_rime_ice.table.bin` 只有 29 KB，小鹤棱镜也跟着残缺，很多双拼音节切不出来）。因此包装词库需要把上游分表平铺列出来，顺带把 `rime_ice` 本体也挂上以保留它自带的大写字母和数字造词词条。
+
+中文包装词库 `my_rime_ice.dict.yaml` 把雾凇分表放在前面、联系人放在后面，避免重名词条用 `100` 的初始权重压低基础词库里的常用词：
 
 ```yaml
+# my_rime_ice.dict.yaml
+---
+name: my_rime_ice
+version: "2026-12-07"
 import_tables:
   - cn_dicts/8105
-  - contacts
-  - feishu_contacts
   - cn_dicts/base
   - cn_dicts/ext
   - cn_dicts/tencent
   - cn_dicts/others
+  - rime_ice
+  - contacts
+  - feishu_contacts
+...
 ```
 
-英文则挂到 `melt_eng.dict.yaml`：
+英文包装词库 `my_melt_eng.dict.yaml` 则把联系人放在英文分表前面。因为雾凇的 `en_dicts/en` 主词库本身不带权重，联系人放在前面才能保留姓名原有的大小写写法和权重：
 
 ```yaml
+# my_melt_eng.dict.yaml
+---
+name: my_melt_eng
+version: "2026-12-07"
 import_tables:
   - contacts_en
   - feishu_contacts_en
   - en_dicts/en_ext
   - en_dicts/en
+...
 ```
 
-这里记录的是这台电脑当时的列表；合并时还要保留自己额外启用的词库。挂载方法可以对照雾凇的[中文入口词库](https://github.com/iDvel/rime-ice/blob/main/rime_ice.dict.yaml)和[英文入口词库](https://github.com/iDvel/rime-ice/blob/main/melt_eng.dict.yaml)。这次直接改了这两个入口文件，它们属于上游配置，之后更新雾凇要检查这四个挂载项是否仍在，不能只保存 `.custom.yaml`。
+接着在方案补丁里把词典指向这两份包装词库。`double_pinyin_flypy.custom.yaml` 中与词库相关的四行是：
 
-修改前先备份入口文件，再写入联系人词库，最后执行前面的 `--reload` 重新部署。两批操作的备份另外放在 `~/Library/Rime/backups/`，对应 `contacts-20261108-230202` 和 `feishu-contacts-20261108-231928`。
+```yaml
+patch:
+  translator/dictionary: my_rime_ice
+  translator/user_dict: rime_ice
+  radical_reverse_lookup/dictionary: my_rime_ice
+  melt_eng/dictionary: my_melt_eng
+```
 
-部署后，用本机 librime 在独立的用户目录里逐条检查候选，避免测试写入日常使用的用户词频。四份词库合计 614 条词条，在小鹤和全拼下各测一遍，共 1,228 项，最终都能找到对应候选。不过“能找到”不等于首选：三个很短的英文昵称，在全拼下输入小写时排到了 300 名之后，首字母改成大写后才进入前两个候选。这次验证的是词条已经可用，实际排序还要看输入和使用习惯。
+同时在前面的 `melt_eng.custom.yaml` 里也加上 `translator/dictionary: my_melt_eng`，让依赖方案 `melt_eng` 和主方案编译同一份英文码表。
 
-目前这是一次性导入的姓名快照。以后新增联系人或有人改名，需要重新提取、去重并生成对应词库，再重新部署；还没有设置定时同步。实际姓名词库留在本机，博客里只记录方法和统计结果。
+这里有两个容易踩坑的细节：
+1. **`translator/user_dict: rime_ice` 必须显式写上**。Rime 默认用 `translator/dictionary` 的名字命名用户词典；如果不手动指回 `rime_ice`，改用 `my_rime_ice` 后会新建一个空的 `my_rime_ice.userdb`，之前积累的个人词频就断开了。
+2. **`radical_reverse_lookup/dictionary` 也要同步改成 `my_rime_ice`**。否则部件反查滤镜仍然引用 `rime_ice`，部署时会多编译一份重复的 `rime_ice.table.bin`。
+
+11 月导入时的两批备份原本放在 `~/Library/Rime/backups/`（对应 `contacts-20261108-230202` 和 `feishu-contacts-20261108-231928`），和后面模型、主题使用的 `~/Library/Rime-backups/` 分成了两个目录，而且留在 `~/Library/Rime/` 内部容易在清理或同步时混淆。12 月整理时已将它们统一迁出到 `~/Library/Rime-backups/`。
+
+11 月首次部署后，曾用本机 librime 在独立用户目录里逐条检查过候选，避免测试写入日常使用的用户词频。四份词库合计 614 条词条，当时在小鹤和全拼下各测一遍，共 1,228 项都能找到对应候选。其中三个很短的英文昵称在全拼小写输入时排到了 300 名之后，首字母改大写才进入前两名——这是因为雾凇挂载了 `reduce_english_filter` 主动压低容易与拼音重码的短小写英文，而大写首字母不命中中文拼音 `[a-z]`，直接走英文派生规则。同理，中文人名保持 `100` 的适中权重也有好处：挂在主词典下的人名会参与 `script_translator` 的整句构词，权重设得太高反而在打普通句子时容易误切出同事名字；常联系的人靠 `rime_ice.userdb` 选过一两次就能自然排到前面。
+
+为了方便后续增补联系人，12 月还在 `~/Library/Rime-backups/scripts/sync_rime_contacts.py` 放了一个幂等同步脚本。脚本每次运行会先读取现有四份联系人词库，保留手工修正过的多音字读音和自定义权重，只对新增的通讯录和飞书单聊姓名调用 `CoreFoundation` 的 `Han-Latin` 转写（处理 `ü → v` 与常见姓氏多音字），词条有变化时自动备份旧文件、以 `0600` 权限原子替换并触发 `--sync` 与 `--reload`。实际姓名词库留在本机，博客里只记录方法和统计结果。
 
 ## 给整句选词加一个模型
 
@@ -202,10 +239,15 @@ cd "$HOME/plum"
 bash rime-install iDvel/rime-ice:others/recipes/grammar:schema=double_pinyin_flypy
 ```
 
-也可以从[万象 LTS 发布页](https://github.com/amzxyz/rime-wanxiang-data/releases/tag/LTS)下载 `wanxiang-lts-zh-hans.gram`，放到 `~/Library/Rime/`，再配置 `double_pinyin_flypy.custom.yaml`：
+也可以从[万象 LTS 发布页](https://github.com/amzxyz/rime-wanxiang-data/releases/tag/LTS)下载 `wanxiang-lts-zh-hans.gram`，放到 `~/Library/Rime/`，再合入 `double_pinyin_flypy.custom.yaml`（下面是合并前面包装词库后的完整文件）：
 
 ```yaml
 patch:
+  translator/dictionary: my_rime_ice
+  translator/user_dict: rime_ice
+  radical_reverse_lookup/dictionary: my_rime_ice
+  melt_eng/dictionary: my_melt_eng
+
   grammar:
     language: wanxiang-lts-zh-hans
     collocation_max_length: 6
@@ -218,7 +260,7 @@ patch:
   translator/max_homophones: 8
 ```
 
-这些参数直接沿用[雾凇的官方配方](https://github.com/iDvel/rime-ice/blob/da1fbe602e38f26db846fa10120ee64c2b0324c0/others/recipes/grammar.recipe.yaml)。其中 `contextual_suggestions: false` 也是配方原来的值，不需要为了“启用模型”把它改成 `true`。这份补丁只挂到小鹤方案，备用全拼没有同时加模型。
+模型部分的七项参数和两个 `translator` 选项直接沿用[雾凇的官方配方](https://github.com/iDvel/rime-ice/blob/da1fbe602e38f26db846fa10120ee64c2b0324c0/others/recipes/grammar.recipe.yaml)。其中 `contextual_suggestions: false` 也是配方原来的值，不需要为了“启用模型”把它改成 `true`。
 
 10 月 26 日又更新了一次模型。原来用的是 10 月 19 日的文件，约 380 MiB；新版文件更新于 **10 月 26 日 09:12（北京时间）**，大小是 **418,078,764 字节，约 398.7 MiB**。这一版的 SHA-256 是：
 
@@ -252,17 +294,24 @@ stat -f 'size=%z inode=%i' "$HOME/Library/Rime/wanxiang-lts-zh-hans.gram"
 
 `lsof` 可以看到鼠须管打开了哪个文件，`stat` 则查看磁盘上文件的大小和 inode。两边对应的是同一个新版模型，并且进程已经建立了映射，才能确认正在使用新文件。独立测试目录里的加载日志，只能说明测试环境加载成功，不能代替这一步。
 
-最后，四个方案都部署成功，没有失败项，配置和词库的校验值也与更新前一致。更新期间还打开过一个临时 TXT 文稿，目的是试打和检查候选框，并不是安装模型需要打开文本文件。那次界面自动化因工具超时没有完成，最终采用的是上面的后台验证；临时文稿已经清空、保存并关闭。
+10 月那次更新后，当时启用的四个方案都部署成功，没有失败项，配置和词库的校验值也与更新前一致。更新期间还打开过一个临时 TXT 文稿，目的是试打和检查候选框，并不是安装模型需要打开文本文件。那次界面自动化因工具超时没有完成，最终采用的是上面的后台验证；临时文稿已经清空、保存并关闭。
 
 ## 候选框小一点，拼音和注释清楚一点
 
 我觉得搜狗那种比较小的候选框更合适，之前配置的显示区域偏大。因此先找了现成的配色，换成 `ms_sogou`，再把字号缩小。
 
-主题来自[这份配置](https://github.com/epoweripione/dotfiles/blob/f09f90ad77012c2e0645e86318571b15046fe375/conf/rime/squirrel.custom.yaml#L3)，作者标注为 Mark24Code。我保留了白底、蓝色候选和橙红色首选。原配色里的注释是白色，放在白底上看不清，就改成了深灰。
+主题最初来自[这份配置](https://github.com/epoweripione/dotfiles/blob/f09f90ad77012c2e0645e86318571b15046fe375/conf/rime/squirrel.custom.yaml#L3)，作者标注为 Mark24Code。我保留了白底、蓝色候选和橙红色首选，并把原配色里在白底上看不清的白色注释改成了深灰。
+
+用了一段时间后，12 月整理时又修了三处视觉细节：
+1. 原先 `back_color` 和 `border_color` 都是 `'0xFFFFFF'`，且 `border_width: 0`、`border_height: -2`。在白色背景的网页或编辑器里候选框缺少边界（鼠须管的 `shadow_size` 控制的是高亮候选词周围的阴影，不是整个窗口的外框阴影），负向的 `border_height` 让上下边缘也偏紧。现在改成 `border_width: 1`、`border_height: 1`，并给浅色主题配上 `'0xE5E5E5'` 浅灰细边。
+2. 配置里写了 `hilited_corner_radius: 4`，但原先 `hilited_candidate_back_color` 也是 `'0xFFFFFF'`，白色高亮块叠在白底上完全看不见。现在给首选加了一层很淡的暖色胶囊底 `'0xEDF3FE'`，圆角高亮能看出来，又不抢橙红色文字。
+3. 原先深色模式也指向白底的 `ms_sogou`，夜间在深色终端和编辑器里偏刺眼。这次按同样风格派生了一套深灰底（`'0x242424'`）的 `ms_sogou_dark` 赋给 `style/color_scheme_dark`。
 
 主要的排版设置是下面这些，放在 `squirrel.custom.yaml` 的 `patch:` 下：
 
 ```yaml
+style/color_scheme: ms_sogou
+style/color_scheme_dark: ms_sogou_dark
 style/candidate_list_layout: linear
 style/text_orientation: horizontal
 style/inline_preedit: false
@@ -271,6 +320,8 @@ style/font_face: PingFangSC-Regular
 style/font_point: 14
 style/label_font_point: 11
 style/comment_font_point: 12
+style/border_width: 1
+style/border_height: 1
 ```
 
 `linear` 把候选横着排，候选文字和顶部拼音从之前的 16 pt 缩到 14 pt，注释用 12 pt，序号用 11 pt。`inline_preedit: false` 把拼音放到候选框里，单独占一行；如果改成 `true`，拼音会回到文稿光标处。这个开关调整的是位置，显示什么拼音仍然由小鹤方案决定。
@@ -279,7 +330,7 @@ style/comment_font_point: 12
 
 配色还有一个容易漏掉的细节：鼠须管使用 BGR / ABGR，而不是常见的 RGB。颜色要保留成带 `0x` 的字符串，例如 `'0xD67F42'`。如果用 YAML 工具读写配置，留意它是否把颜色变成了十进制数字，否则可能无法解析，退回默认配色。
 
-目前明暗主题都指定为 `ms_sogou`，所以系统切到深色模式时，候选框也还是白底。完整配置放在文末，里面也保留了 Terminal、iTerm2、kitty 和 SecureCRT 默认英文的设置；VS Code 没有加这项设置。
+明暗主题现在分别走 `ms_sogou` 和 `ms_sogou_dark`，随系统外观自动切换。完整配置放在文末，里面除了保留 Terminal、iTerm2、kitty 和 SecureCRT 默认英文（`ascii_mode: true`），还给 Chrome、Cornerstone 3 和 AIMana 加上了 `inline: true` 兼容输入框光标定位；VS Code 没有固定默认英文。
 
 ## 下拉展开不是换个颜色就能做到的
 
@@ -315,14 +366,31 @@ mkdir -p "$rime_backup"
 cp "$HOME/Library/Rime/"*.custom.yaml "$rime_backup/"
 ```
 
-这个命令只保存个人补丁。如果要改模型，还要备份 `.gram`；自定义短语、用户词库和同步数据也需要另外保存，不能以为备份几个 YAML 就包含了全部输入数据。
+这个命令只保存个人补丁。如果要改模型，还要备份 `.gram`；自定义短语和联系人词库也要一并留底，不能以为备份几个 `.custom.yaml` 就包含了全部输入数据。
 
-前面几次模型和主题操作的备份在 `~/Library/Rime-backups/`：
+个人积累的用户词频保存在 `rime_ice.userdb`（LevelDB 目录）中，平时不建议在鼠须管运行时直接裸拷这个目录。12 月整理时在 `installation.yaml` 中加上了外部同步目录（这里要写展开后的绝对路径，不能用 `~`）：
+
+```yaml
+sync_dir: "/Users/<用户名>/Library/Rime-backups/sync"
+```
+
+在鼠须管运行时执行：
+
+```sh
+"/Library/Input Methods/Squirrel.app/Contents/MacOS/Squirrel" --sync
+```
+
+它会把当前用户词频安全导出为纯文本的 `rime_ice.userdb.txt`（12 月 7 日首次同步导出了四千五百多行记录），并连同个人 `.custom.yaml` 一起保存在 `sync/<installation_id>/` 下，换电脑或重装时也能直接合并恢复。
+
+历史备份现在统一整理在 `~/Library/Rime-backups/`：
 
 - `before-wanxiang-20261024-202313`：首次加万象之前的小鹤配置。
 - `before-theme-20261024-203612`：加好万象、还没调整主题时的配置。
 - `before-ms-sogou-20261024-205613`：切到 `ms_sogou` 之前的紧凑主题。
-- `before-model-update-20261026-154715`：这次更新前的旧模型、补丁和更新记录。
+- `before-model-update-20261026-154715`：10 月更新模型前的旧模型、补丁和更新记录。
+- `contacts-20261108-230202` 与 `feishu-contacts-20261108-231928`：11 月两批联系人导入前的原版入口词库与校验摘要（已从 `~/Library/Rime/backups/` 迁入）。
+- `before-aimana-inline-20261112`：11 月补充应用 `inline: true` 兼容前的 `squirrel.custom.yaml`。
+- `before-refactor-20261207`：12 月解耦包装词库与补齐深色主题前的完整个人文件备份。
 
 例如，只想退回之前的主题，就恢复对应的 `squirrel.custom.yaml`：
 
@@ -334,16 +402,15 @@ cp "$HOME/Library/Rime-backups/before-ms-sogou-20261024-205613/squirrel.custom.y
 
 这样不会改到词库和模型。只退回模型时，也只取出旧 `.gram`，先复制到 Rime 目录内的临时文件，再替换正式文件并重新部署，避免直接覆盖正在被进程映射的内容。模型更新备份中的 `manifest.json` 保存升级前状态，`update-result.json` 保存这次更新的校验值和验证结果。
 
-如果只是想比较有无万象的效果，现在的 `double_pinyin_flypy.custom.yaml` 只包含模型补丁，可以临时改名为 `double_pinyin_flypy.custom.yaml.disabled` 后重新部署。恢复原文件名再部署，就重新启用了。改名前确认目标名称没有被占用；以后如果这个文件还加入了别的设置，就只移除 `grammar` 和本次添加的两个 `translator` 参数，不能再把整个文件停用。
+如果只是想比较有无万象的效果，注意现在的 `double_pinyin_flypy.custom.yaml` 同时还承担了 `my_rime_ice` / `my_melt_eng` 包装词库和 `user_dict: rime_ice` 的指向，**不能再把整个文件直接改名停用**；需要对比时，只把里面的 `grammar` 段和 `translator/contextual_suggestions`、`translator/max_homophones` 临时注释掉再重新部署即可。
 
-更新雾凇则可以在备份后重新运行：
+更新雾凇则可以在先跑一次 `--sync` 和备份后执行（也可以直接调用鼠须管内置的 `/Library/Input Methods/Squirrel.app/Contents/MacOS/rime-install`）：
 
 ```sh
-cd "$HOME/plum"
-bash rime-install iDvel/rime-ice
+"/Library/Input Methods/Squirrel.app/Contents/MacOS/rime-install" iDvel/rime-ice
 ```
 
-这个配方会更新词库、方案、Lua 和基础配置，不只是词库文件。更新后先检查联系人词库的挂载项，再部署，试一下小鹤、完整拼音提示和模型是否正常。个人设置留在 `.custom.yaml` 里，就是为了减少这类更新相互覆盖的情况。
+这个配方会更新词库、方案、Lua 和基础配置，不只是词库文件。由于联系人词库已经拆到了 `my_rime_ice.dict.yaml` 和 `my_melt_eng.dict.yaml`，更新上游的 `rime_ice.dict.yaml` 与 `melt_eng.dict.yaml` 不会再冲掉联系人挂载项；更新后直接重新部署，试一下小鹤、完整拼音提示、联系人候选和模型是否正常即可。
 
 ## 留一份完整的候选框配置
 
@@ -352,7 +419,7 @@ bash rime-install iDvel/rime-ice
 ```yaml
 patch:
   style/color_scheme: ms_sogou
-  style/color_scheme_dark: ms_sogou
+  style/color_scheme_dark: ms_sogou_dark
   style/candidate_list_layout: linear
   style/text_orientation: horizontal
   style/inline_preedit: false
@@ -365,11 +432,11 @@ patch:
   style/comment_font_face: PingFangSC-Regular
   style/comment_font_point: 12
 
-  style/candidate_format: '[label] [candidate] [comment]'
+  style/candidate_format: "[label] [candidate] [comment]"
   style/corner_radius: 6
   style/hilited_corner_radius: 4
-  style/border_width: 0
-  style/border_height: -2
+  style/border_width: 1
+  style/border_height: 1
   style/line_spacing: 4
   style/spacing: 5
   style/translucency: false
@@ -390,21 +457,44 @@ patch:
   app_options/com.vandyke.SecureCRT:
     ascii_mode: true
     no_inline: true
+  app_options/com.mt.aimana:
+    inline: true
+  app_options/com.zennaware.cornerstone3:
+    inline: true
+  app_options/com.google.Chrome:
+    inline: true
 
   preset_color_schemes/ms_sogou:
     author: Mark24Code
-    name: 搜狗／Sogou
+    name: 搜狗浅色／Sogou Light
     color_space: srgb
     back_color: '0xFFFFFF'
-    border_color: '0xFFFFFF'
+    border_color: '0xE5E5E5'
     candidate_text_color: '0xD67F42'
     comment_text_color: '0x6C6560'
-    hilited_comment_text_color: '0x6C6560'
+    hilited_comment_text_color: '0x57504B'
     label_color: '0x6C6560'
     hilited_candidate_label_color: '0x0D4FE9'
     hilited_back_color: '0xFFFFFF'
-    hilited_candidate_back_color: '0xFFFFFF'
+    hilited_candidate_back_color: '0xEDF3FE'
     hilited_candidate_text_color: '0x0D4FE9'
     hilited_text_color: '0xD9884F'
     text_color: '0xD9884F'
+
+  preset_color_schemes/ms_sogou_dark:
+    author: "Mark24Code (dark variant)"
+    name: 搜狗深色／Sogou Dark
+    color_space: srgb
+    back_color: '0x242424'
+    border_color: '0x3A3A3A'
+    candidate_text_color: '0xEBAA75'
+    comment_text_color: '0xA8A29E'
+    hilited_comment_text_color: '0xC7C1BB'
+    label_color: '0x9E9892'
+    hilited_candidate_label_color: '0x3D7AFF'
+    hilited_back_color: '0x242424'
+    hilited_candidate_back_color: '0x2B3342'
+    hilited_candidate_text_color: '0x3D7AFF'
+    hilited_text_color: '0xF0B280'
+    text_color: '0xF0B280'
 ```
