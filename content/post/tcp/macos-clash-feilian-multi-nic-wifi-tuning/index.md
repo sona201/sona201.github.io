@@ -1,10 +1,10 @@
 ---
 title: "macOS 代理与企业 VPN 共存（下）：多网卡防套娃、5GHz 调优与 Tailscale 避坑"
-description: "承接上篇企业 VPN 与 Clash 共存基础配置，继续排查并解决代理流量被 VPN 路由套娃、多扩展坞网卡自动切换、2.4GHz 粘连与 5GHz 信道 149 调优，以及 Tailscale 子网冲突。"
+description: "在 macOS 上让 Clash 与企业 VPN 共存。用 fallback 保留有线优先，用 url-test 在同一网卡上比较 VLESS 和 Hysteria2，并排查扩展坞未接入时的 Error、5GHz 抖动和 Tailscale 子网冲突。"
 date: "2026-11-29T00:55:00+08:00"
-lastmod: "2026-11-29T01:22:00+08:00"
+lastmod: "2026-12-17T14:11:01+08:00"
 categories: ["网络"]
-tags: ["macOS 代理与 VPN 共存", "macOS", "Clash Verge Rev", "Mihomo", "VPN", "Wi-Fi", "Tailscale", "网络排障"]
+tags: ["macOS 代理与 VPN 共存", "macOS", "Clash Verge Rev", "Mihomo", "VPN", "Wi-Fi", "Tailscale", "VLESS", "Hysteria2", "网络排障"]
 slug: "macos-clash-feilian-multi-nic-wifi-tuning"
 draft: false
 ---
@@ -36,11 +36,24 @@ draft: false
 | :--- | :--- | :--- | :--- |
 | **Shadowrocket（小火箭）** | macOS 上走纯 VPN/TUN | 不开飞连时省心 | 与飞连双 `utun` 互抢路由和 DNS，无法共存 |
 | **系统层自动动态路由** | `LaunchDaemon` 监听网络变更，给节点 IP 刷静态路由指到当前物理网关 | 不挑任意新扩展坞、零切换延迟、界面干净 | 需一次 `sudo`；以后若换大型机场（大量域名/动态 IP）维护复杂 |
-| **Clash `Script.js` 多网卡 `fallback`** | 在扩展脚本里为订阅派生多物理出口副本，交给 `fallback` 自动切活 | 免 `sudo`、不改系统、天然兼容未来换机场 | 策略组会多出带 `[en10]`/`[en14]`/`[en0]` 后缀的节点 |
+| **Clash `Script.js` 多网卡 `fallback`** | `fallback` 按顺序选网卡，`url-test` 在网卡内选协议 | 免 `sudo`、不改系统、天然兼容未来换机场 | 策略组会多出带 `[en10]`/`[en14]`/`[en0]` 后缀的节点 |
 
 考虑到免 `sudo` 和后续换订阅的兼容性，我最终选了 **`Script.js` 多网卡 `fallback` 方案**，并顺手把原 `Merge.yaml` 的优化统一迁入 `Script.js` 做增量合并（避免 YAML 嵌套覆写把原有的海外代理 DoH 策略冲掉）。
 
-关键实现逻辑大致如下（以下域名和 IP 均为脱敏示例）：
+### 有线 219 ms，Wi-Fi 186 ms，为什么还走有线？
+
+12 月 17 日，我在一份临时配置里让有线网卡上的 VLESS 连接失败。测速结果里，有线的 Hysteria2 要 219 ms，Wi-Fi 上的 VLESS 只要 186 ms。Clash 继续用了 219 ms 的那条连接，正合我的需要。只要有线还有一种协议能用，我就想把 Wi-Fi 留作备用。
+
+之前只有一种协议，按网卡顺序找第一个能用的节点就够了。后来同一台服务器上有了 VLESS Reality 和 Hysteria2，两种协议都排进了原来的 `fallback`。结果只要排在前面的 VLESS 能用，哪怕 Hysteria2 快了好几毫秒，Clash 也会照旧选 VLESS。把所有节点放进同一个 `url-test` 又会碰上开头的问题，Wi-Fi 可能先被选中。
+
+于是我把这两个判断拆开了。
+
+- 外层用 [`fallback`](https://wiki.metacubex.one/config/proxy-groups/fallback/) 保留出口顺序。先试三张有线网卡 `en10 → en14 → en13`，再试 Wi-Fi `en0`，最后才用不绑网卡的系统默认出口。
+- 每个出口各有一个 [`url-test`](https://wiki.metacubex.one/config/proxy-groups/url-test/)，只比较这张网卡上的两种协议。两者都失败，外层才会跳过这个出口。
+
+升级到 Clash Verge Rev 2.6.0 时，旧脚本还碰到了一个启动问题。原来四个 `file` 副本和原订阅共用同一份缓存，这个版本校验时会报路径冲突。我改成从原 HTTP 订阅派生四份副本，保留原有的更新方式，每份单独写缓存。订阅每小时更新一次，节点每 15 秒测一次，两个周期各管各的。
+
+下面是我用的简化版。例子假定已有一个叫 `original-subscription` 的 HTTP provider，里面只有这两个节点，每小时更新一次，另有「手动切换」和「自动选择」两个组。订阅本身的地址和更新代理沿用本地配置，网卡名要按各自 Mac 的 `networksetup -listallhardwareports` 输出填写。
 
 ```js
 // 按常用优先级排列物理网卡，末尾保留原始未绑定节点做兜底
@@ -68,56 +81,82 @@ function main(config) {
     "system",
   ];
 
-  // 3. 为每个 proxy-provider 派生共享本地缓存的 file provider，分别绑定物理网卡
+  // 3. 每张网卡各用一份缓存，原订阅负责最后的默认出口
   const providers = config["proxy-providers"] || {};
-  const derivedNames = [];
-  const baseNames = Object.keys(providers);
+  const key = "original-subscription";
+  const base = providers[key];
+  const groups = config["proxy-groups"] || [];
+  const auto = groups.find(g => g.name === "自动选择");
+  const manual = groups.find(g => g.name === "手动切换");
+  if (!base || base.type !== "http" || !auto || !manual) return config;
 
-  for (const baseName of baseNames) {
-    const base = providers[baseName];
-    if (base.type === "http" && base.proxy === "DIRECT") {
-      base.proxy = "全球代理"; // 订阅更新改走代理，不经飞连明文拉取
-    }
-    const basePath = base.path || `./proxy_providers/${baseName}.yaml`;
-    for (const iface of PHYSICAL_IFACES) {
-      const name = `${baseName}-${iface}`;
-      providers[name] = {
-        type: "file",
-        path: basePath,
-        "health-check": { enable: false }, // 交给 fallback 组统一测活，避免重复探测
-        override: Object.assign({}, base.override || {}, {
-          "interface-name": iface,
-          "additional-suffix": ` [${iface}]`,
-        }),
-      };
-      derivedNames.push(name);
-    }
-  }
+  const check = {
+    url: "https://cp.cloudflare.com/generate_204",
+    interval: 15, timeout: 2000, lazy: false, "expected-status": "204",
+  };
+  const path = base.path || `./proxy_providers/${key}.yaml`;
+  base["health-check"] = { ...base["health-check"], ...check, enable: true };
+  const keys = PHYSICAL_IFACES.map(iface => {
+    const id = `${key}-${iface}`;
+    providers[id] = {
+      ...base,
+      path: path.replace(/(\.[^./]+)?$/, `-${iface}$1`),
+      override: {
+        ...base.override,
+        "interface-name": iface,
+        "additional-suffix": ` [${iface}]`,
+      },
+    };
+    return id;
+  });
+  keys.push(key);
 
-  // 4. 将「自动选择」改为真正的 fallback 故障转移组，并置顶加入「手动切换」
-  for (const group of config["proxy-groups"] || []) {
-    if (group.name === "自动选择") {
-      group.type = "fallback";
-      group.url = "https://cp.cloudflare.com/generate_204";
-      group.interval = 15;
-      group.timeout = 2000;
-      group.lazy = false;
-      group.use = [...derivedNames, ...baseNames];
-    } else if (group.name === "手动切换") {
-      group.proxies = ["自动选择"];
-      group.use = [...derivedNames, ...baseNames];
-    }
-  }
+  // 4. 每个测速组只引用一个出口，外层按原来的顺序选组
+  const links = keys.map((id, i) => ({
+    name: `协议优选 [${PHYSICAL_IFACES[i] || "默认"}]`,
+    type: "url-test", use: [id], tolerance: 0, hidden: true, ...check,
+  }));
+  const names = links.map(g => g.name);
+  delete auto.use;
+  Object.assign(auto, check, { type: "fallback", proxies: names });
+  Object.assign(manual, { type: "select", proxies: ["自动选择"], use: keys });
+  config["proxy-groups"] = groups.filter(g => !names.includes(g.name)).concat(links);
 
   return config;
 }
 ```
 
-落地时踩了两个很隐蔽的小坑，值得记一下：
+### 同一根网线，连测三轮
+
+我在「手动切换」里选中「自动选择」。五个测速组都设了 `hidden: true`，平时不用逐个点。如果直接点了某个带网卡后缀的节点，这个选择就会一直生效，测完要记得切回「自动选择」。
+
+当时有线 `en14` 和 Wi-Fi `en0` 都在线。下面是 `en14` 上相隔 15 秒的三轮记录。三次都走了同一根网线，中间换了一次协议。
+
+| 轮次 | VLESS Reality | Hysteria2 | 刷新后选中 |
+| --- | ---: | ---: | --- |
+| 第一次 | 188 ms | 179 ms | Hysteria2 |
+| 第二次 | 183 ms | 184 ms | VLESS Reality |
+| 第三次 | 184 ms | 184 ms | VLESS Reality |
+
+第二轮只差 1 ms 就换了协议，因为我把 `tolerance` 设成了 `0`。第三轮两边相同，这次保留了 VLESS。这里测到的是访问同一检测地址的延迟，下载速度还得另外测。延迟接近时，如果不想频繁切换，可以适当调高容差。
+
+我还在隔离配置里分别让两种协议失效。关掉 VLESS，有线上的 Hysteria2 接手。反过来关掉 Hysteria2，VLESS 也能接手。等到有线两种协议都不可用，才轮到 `en0`。这时 Wi-Fi 上的请求仍然返回了 HTTP 204。
+
+### 下拉列表里的四个 Error 要删吗？
+
+当时 `ifconfig -l` 里能找到 `en14` 和 `en0`，另两只扩展坞对应的 `en10`、`en13` 都没接。每张网卡有两个协议，正好对应界面里的四个 `Error`。我把它们保留下来，换回那只扩展坞后，下一轮健康检查还会再测。
+
+现在看到红色的 `Error`，我先看节点名末尾的网卡编号。如果同一张已接入的网卡只有一种协议报错，就单独查那条连接。两种都报错，再查这张网卡的地址和路由。
+
+### 第一次配置多网卡时踩过的坑
+
+最初调试时，还有两个设置影响了结果。
+
 - **旧选中记录把 `fallback` 锁死了**：重启 Clash Verge 后，通过 Mihomo Unix Socket 查 `自动选择` 状态，发现 `"fixed"` 字段被 `profiles.yaml` 里残留的旧选中项锁死在了原来的未绑定节点上，导致 `fallback` 不会自动切换。删掉 `profiles.yaml` 里 `自动选择` 的旧选中项、并在 `verge.yaml` 开启 `auto_close_connection: true` 后才真正生效。
 - **基础 `config.yaml` 会覆盖脚本里的顶层 `ipv6: false`**：需要在 Clash Verge 的基础设置里同步把 `ipv6` 设为 `false`。
 
-改完后实测 Mihomo 内部测速：
+当时我在家里用 Mihomo 测了三个出口，记录如下。
+
 - 家里有线 `[en10]` 直出：**151 ms**（自动命中）
 - 家里 Wi-Fi `[en0]` 直出：**152 ms**
 - 未绑网卡走飞连套娃：**208 ms**（退居最后兜底）
