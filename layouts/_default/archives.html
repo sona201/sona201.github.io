@@ -1,12 +1,8 @@
 {{ define "body-class" }}collection-page template-archives{{ end }}
 
-{{ define "left-sidebar" }}<!-- Collection pages use the top navigation. -->{{ end }}
-
 {{ define "main" }}
-    {{- $sections := default (slice "post") .Site.Params.mainSections -}}
-    {{- $pages := where .Site.RegularPages "Type" "in" $sections -}}
-    {{- $pages = where $pages "Params.hidden" "!=" true -}}
-    {{- $groups := $pages.ByDate.Reverse.GroupByDate "2006" -}}
+    {{- $pages := partialCached "helper/visible-posts" .Site -}}
+    {{- $groups := $pages.GroupByDate "2006" -}}
 
     <header class="collection-header">
         <div class="collection-heading">
@@ -52,5 +48,4 @@
         <p class="collection-empty">暂无公开文章。</p>
     {{- end -}}
 
-    {{ partialCached "footer/footer" . }}
 {{ end }}

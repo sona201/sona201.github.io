@@ -1,9 +1,25 @@
 {{- $paginator := .Paginator -}}
+{{- /* Keep bookmarks to pages that disappeared when the page size changed from five to seven. */ -}}
+{{- if eq $paginator.PageNumber 1 -}}
+    {{- $oldSize := 5 -}}
+    {{- $oldTotal := int (math.Ceil (div (float $paginator.TotalNumberOfElements) $oldSize)) -}}
+    {{- if gt $oldTotal $paginator.TotalPages -}}
+        {{- $path := strings.TrimPrefix .Site.Home.RelPermalink .RelPermalink -}}
+        {{- range seq (add $paginator.TotalPages 1) $oldTotal -}}
+            {{- $first := mul (sub . 1) $oldSize -}}
+            {{- $target := index $paginator.Pagers (div $first $paginator.PageSize) -}}
+            {{- partial "helper/redirect" (dict "path" (printf "%spage/%d" $path .) "url" $target.URL) -}}
+        {{- end -}}
+    {{- end -}}
+{{- end -}}
 {{- if gt $paginator.TotalPages 1 -}}
     <nav class="collection-pagination" aria-label="文章列表分页">
         {{- if $paginator.HasPrev -}}
-            <a class="collection-page-link collection-page-link--previous" href="{{ $paginator.Prev.URL }}" rel="prev">上一页</a>
+            <a class="collection-page-link collection-page-link--previous" href="{{ $paginator.Prev.URL }}" rel="prev">← 上一页</a>
+        {{- else -}}
+            <span class="collection-page-link collection-page-link--previous" aria-disabled="true">← 上一页</span>
         {{- end -}}
+        <div class="collection-page-numbers">
         {{- $previousDots := false -}}
         {{- $nextDots := false -}}
         {{- range $paginator.Pagers -}}
@@ -19,8 +35,11 @@
                 <span class="collection-page-link collection-page-link--ellipsis" aria-hidden="true">…</span>
             {{- end -}}
         {{- end -}}
+        </div>
         {{- if $paginator.HasNext -}}
-            <a class="collection-page-link collection-page-link--next" href="{{ $paginator.Next.URL }}" rel="next">下一页</a>
+            <a class="collection-page-link collection-page-link--next" href="{{ $paginator.Next.URL }}" rel="next">下一页 →</a>
+        {{- else -}}
+            <span class="collection-page-link collection-page-link--next" aria-disabled="true">下一页 →</span>
         {{- end -}}
     </nav>
 {{- end -}}

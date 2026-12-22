@@ -1,0 +1,32 @@
+{{- if .Scratch.Get "IsArticle" -}}
+    {{- $published := .Date.Format "2006-01-02" -}}
+    {{- $updated := (default .Date .Lastmod).Format "2006-01-02" -}}
+    {{- $posts := partialCached "helper/visible-posts" .Site -}}
+    <footer class="article-footer">
+        {{- if and .Site.Params.article.license.enabled (ne .Params.license false) -}}
+            <div class="article-copyright">
+                <strong>{{ .Title }}</strong>
+                <div class="article-permalink">
+                    <a href="{{ .Permalink }}">{{ .Permalink }}</a>
+                    <button type="button" data-copy-link aria-live="polite" hidden>复制链接</button>
+                </div>
+                <dl>
+                    <div><dt>本文作者</dt><dd>{{ .Site.Title }}</dd></div>
+                    <div><dt>发布于</dt><dd><time datetime="{{ $published }}">{{ $published }}</time></dd></div>
+                    <div><dt>更新于</dt><dd><time datetime="{{ $updated }}">{{ $updated }}</time></dd></div>
+                    <div><dt>许可协议</dt><dd><a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">{{ .Site.Params.article.license.default }}</a></dd></div>
+                </dl>
+                <p>转载或引用本文时请遵守许可协议，注明出处，不得用于商业用途。</p>
+            </div>
+        {{- end -}}
+
+        <nav class="post-navigation" aria-label="相邻文章">
+            {{- with $posts.Prev . -}}
+                <a href="{{ .RelPermalink }}" rel="prev"><span>← 上一篇</span>{{ .Title }}</a>
+            {{- end -}}
+            {{- with $posts.Next . -}}
+                <a href="{{ .RelPermalink }}" rel="next"><span>下一篇 →</span>{{ .Title }}</a>
+            {{- end -}}
+        </nav>
+    </footer>
+{{- end -}}

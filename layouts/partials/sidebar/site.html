@@ -1,10 +1,56 @@
-{{- $context := .Context -}}
-{{- $site := $context.Site -}}
-{{- $sections := default (slice "post") $site.Params.mainSections -}}
-{{- $isArticle := and (eq $context.Kind "page") (in $sections $context.Type) -}}
+{{- $stats := partialCached "sidebar/stats" .Site -}}
+<aside class="sidebar right-sidebar site-sidebar" aria-label="侧栏">
+    <section class="author-card" aria-label="作者简介">
+        <div class="author-card__identity">
+            {{- with .Site.Params.sidebar.avatar -}}
+                {{- if .enabled -}}
+                    {{- $src := .src -}}
+                    {{- if .local -}}
+                        {{- $src = ((resources.Get .src).Fill "96x96").RelPermalink -}}
+                    {{- end -}}
+                    <img src="{{ $src }}" width="48" height="48" alt="{{ $.Site.Title }} 的头像">
+                {{- end -}}
+            {{- end -}}
+            <div>
+                <h2>{{ .Site.Title }}</h2>
+                <p>{{ .Site.Params.sidebar.subtitle }}</p>
+            </div>
+        </div>
+        <div class="author-card__stats">
+            <a href="{{ "archives/" | relURL }}"><strong>{{ len $stats.posts }}</strong>文章</a>
+            <a href="{{ "categories/" | relURL }}"><strong>{{ len $stats.categories }}</strong>分类</a>
+            <a href="{{ "tags/" | relURL }}"><strong>{{ $stats.tags }}</strong>标签</a>
+            <span><strong>{{ printf "%.1f" (div $stats.words 10000.0) }}</strong>万字</span>
+        </div>
+        <a class="author-card__action author-card__rss" href="{{ "index.xml" | relURL }}">订阅 RSS</a>
+        {{- range first 1 .Site.Menus.social -}}
+            <a class="author-card__action" href="{{ .URL }}" target="_blank" rel="noopener">{{ .Name }} ↗</a>
+        {{- end -}}
+    </section>
 
-{{- if and $isArticle ($context.Scratch.Get "TOCEnabled") -}}
-<aside class="sidebar right-sidebar site-sidebar article-sidebar article-toc-aside sticky" aria-label="文章目录">
-    {{- partial "widget/toc" (dict "Context" $context) -}}
+    <div class="sidebar-sections{{ if .Scratch.Get "TOCEnabled" }} sidebar-sections--toc{{ end }}">
+        {{- if .Scratch.Get "IsArticle" -}}
+            {{- if .Scratch.Get "TOCEnabled" -}}
+                <section class="sidebar-toc" aria-label="文章目录">
+                    <h2>目录</h2>
+                    {{ .TableOfContents }}
+                </section>
+            {{- end -}}
+            {{- $related := first 5 (intersect (.Site.RegularPages.Related .) $stats.posts) -}}
+            {{- partial "sidebar/posts" (dict "title" "相关文章" "posts" $related) -}}
+        {{- else -}}
+            {{- partial "sidebar/posts" (dict "title" "最近文章" "posts" (first 4 $stats.posts)) -}}
+        {{- end -}}
+
+        {{- with $stats.categories -}}
+            <section class="sidebar-categories">
+                <h2>分类</h2>
+                <ul>
+                    {{- range first 10 . -}}
+                        <li><a href="{{ .page.RelPermalink }}">{{ .page.LinkTitle }}<span>{{ .count }}</span></a></li>
+                    {{- end -}}
+                </ul>
+            </section>
+        {{- end -}}
+    </div>
 </aside>
-{{- end -}}

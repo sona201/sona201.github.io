@@ -1,0 +1,21 @@
+{{- $posts := partialCached "helper/visible-posts" . -}}
+{{- $words := 0 -}}
+{{- range $posts -}}
+    {{- $words = add $words .WordCount -}}
+{{- end -}}
+
+{{- /* Count only terms attached to a visible post, then sort by that count. */ -}}
+{{- $categories := slice -}}
+{{- range .Taxonomies.categories.Alphabetical -}}
+    {{- $count := len (intersect .Pages $posts) -}}
+    {{- if $count -}}
+        {{- $categories = $categories | append (dict "page" .Page "count" $count) -}}
+    {{- end -}}
+{{- end -}}
+{{- $tags := 0 -}}
+{{- range .Taxonomies.tags -}}
+    {{- if intersect .Pages $posts -}}
+        {{- $tags = add $tags 1 -}}
+    {{- end -}}
+{{- end -}}
+{{- return dict "posts" $posts "categories" (sort $categories "count" "desc") "tags" $tags "words" $words -}}

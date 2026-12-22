@@ -1,8 +1,8 @@
 :root {
-    --code-block-background: #f4f2ec;
-    --code-block-header: #eeece5;
-    --code-block-text: #242320;
-    --code-block-muted: #706d66;
+    --code-block-background: var(--surface-accent);
+    --code-block-header: var(--surface-selected);
+    --code-block-text: var(--text-primary);
+    --code-block-muted: var(--text-muted);
     --code-keyword: #b52a38;
     --code-string: #1a52a6;
     --code-number: #1a52a6;
@@ -14,10 +14,8 @@
 }
 
 :root[data-scheme="dark"] {
-    --code-block-background: #18181b;
-    --code-block-header: #1d1d21;
-    --code-block-text: #e7e5e0;
-    --code-block-muted: #7b7972;
+    --code-block-background: var(--surface-card);
+    --code-block-header: var(--surface-accent);
     --code-keyword: #77b7d7;
     --code-string: #a792e3;
     --code-number: #d46c66;
@@ -34,7 +32,7 @@
     max-width: 100%;
     margin: var(--space-6) 0;
     overflow: hidden;
-    border: 1px solid var(--card-separator-color);
+    border: 1px solid var(--border-subtle);
     border-radius: var(--radius-card);
     background: var(--code-block-background);
     direction: ltr;
@@ -108,7 +106,7 @@
         right: var(--space-2);
         min-width: calc(var(--space-12) + var(--space-1));
         padding: 3px var(--space-3);
-        border: 1px solid var(--card-separator-color);
+        border: 1px solid var(--border-subtle);
         border-radius: var(--radius-control);
         background: var(--code-block-background);
         box-shadow: none;

@@ -1,0 +1,16 @@
+<footer class="site-footer">
+    <span class="copyright">Copyright © {{ .Params.footer.since }} - {{ now.Year }} {{ .Title }}</span>
+    <nav aria-label="页脚导航">
+        <a href="{{ "index.xml" | relURL }}">RSS</a>
+        {{- range $path := slice "links" "about" -}}
+            {{- with $.GetPage (printf "/page/%s" $path) -}}
+                {{- $url := relURL (printf "%s/" $path) -}}
+                {{- if ne $url .RelPermalink -}}
+                    {{- partial "helper/redirect" (dict "path" $path "url" .RelPermalink) -}}
+                {{- end -}}
+                <a href="{{ $url }}">{{ .Title }}</a>
+            {{- end -}}
+        {{- end -}}
+        <a href="https://gohugo.io/">Powered by Hugo</a>
+    </nav>
+</footer>

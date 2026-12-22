@@ -1,102 +1,35 @@
 {{ define "body-class" }}homepage{{ end }}
 
 {{ define "main" }}
-    {{ $pages := where .Site.RegularPages "Type" "in" .Site.Params.mainSections }}
-    {{ $notHidden := where .Site.RegularPages "Params.hidden" "!=" true }}
-    {{ $filtered := ($pages | intersect $notHidden) }}
-    {{ $pag := .Paginate ($filtered) }}
-
-    {{- $catCount := 0 -}}
-    {{- range .Site.Taxonomies.categories -}}
-        {{- if gt (len (.Pages | intersect $filtered)) 0 -}}{{- $catCount = add $catCount 1 -}}{{- end -}}
-    {{- end -}}
-    {{- $tagCount := 0 -}}
-    {{- range .Site.Taxonomies.tags -}}
-        {{- if gt (len (.Pages | intersect $filtered)) 0 -}}{{- $tagCount = add $tagCount 1 -}}{{- end -}}
-    {{- end -}}
-
-    {{ if eq $pag.PageNumber 1 }}
-        <header class="home-masthead">
-            <div class="home-masthead__identity">
-                {{- with .Site.Params.sidebar.avatar -}}
-                    {{- if (default true .enabled) -}}
-                        {{- if .local -}}
-                            {{- with resources.Get .src -}}
-                                {{- $avatar := .Resize "160x" -}}
-                                <img class="home-masthead__avatar" src="{{ $avatar.RelPermalink }}" width="{{ $avatar.Width }}" height="{{ $avatar.Height }}" alt="{{ $.Site.Title }} 的头像">
-                            {{- end -}}
-                        {{- else -}}
-                            <img class="home-masthead__avatar" src="{{ .src }}" width="48" height="48" alt="{{ $.Site.Title }} 的头像">
-                        {{- end -}}
-                    {{- end -}}
-                {{- end -}}
-                <div>
-                    <h1 class="home-masthead__title">{{ .Site.Title }}</h1>
-                    {{ with .Site.Params.sidebar.subtitle }}
-                        <p class="home-masthead__subtitle">{{ . }}</p>
-                    {{ end }}
-                </div>
-            </div>
-            <div class="home-masthead__meta">
-                <a href="{{ "archives/" | relURL }}">{{ len $filtered }} 篇文章</a>
-                <span class="dot" aria-hidden="true">·</span>
-                <a href="{{ "categories/" | relURL }}">{{ $catCount }} 个分类</a>
-                <span class="dot" aria-hidden="true">·</span>
-                <a href="{{ "tags/" | relURL }}">{{ $tagCount }} 个标签</a>
-                {{- range .Site.Menus.social -}}
-                    <span class="dot" aria-hidden="true">·</span>
-                    <a href="{{ .URL }}"{{ if eq (default true .Params.newTab) true }} target="_blank" rel="noopener"{{ end }}>{{ .Name }} ↗</a>
-                {{- end -}}
-            </div>
-        </header>
-    {{ else }}
-        <header class="collection-header">
-            <div class="collection-heading">
-                <h1 class="collection-title">最新文章</h1>
-                <p class="collection-count">第 {{ $pag.PageNumber }} 页 / 共 {{ len $filtered }} 篇</p>
-            </div>
-        </header>
-    {{ end }}
-
+    {{- $posts := partialCached "helper/visible-posts" .Site -}}
+    {{- $pag := .Paginate $posts -}}
+    <h1 class="visually-hidden">{{ .Site.Title }} · 最新文章{{ if gt $pag.PageNumber 1 }} · 第 {{ $pag.PageNumber }} 页{{ end }}</h1>
     <section class="editorial-article-list" aria-label="最新文章">
         {{ range $pag.Pages }}
             {{ $image := partialCached "helper/image" (dict "Context" . "Type" "articleList") .RelPermalink "articleList" }}
             <article class="editorial-article">
                 <div class="editorial-article__body">
-                    <div class="editorial-article__meta">
-                        {{ with .GetTerms "categories" }}
-                            <span>{{ (index . 0).LinkTitle }}</span>
-                            <span class="dot">·</span>
-                        {{ end }}
-                        <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>
-                        {{ if .ReadingTime }}
-                            <span class="dot">·</span>
-                            <span>约 {{ .ReadingTime }} 分钟</span>
-                        {{ end }}
+                    <div class="editorial-article__meta post-meta">
+                        {{ partial "article/components/meta" . }}
                     </div>
-
                     <h2 class="editorial-article__title">
                         <a href="{{ .RelPermalink }}">{{ .Title }}</a>
                     </h2>
-
-                    {{ with .Description }}
+                    {{ with or .Description (.Summary | plainify) }}
                         <p class="editorial-article__summary">{{ . }}</p>
-                    {{ else }}
-                        {{ with .Summary }}
-                            <p class="editorial-article__summary">{{ . | plainify | truncate 180 }}</p>
-                        {{ end }}
                     {{ end }}
                 </div>
-
                 {{ if $image.exists }}
+                    {{- $src := $image.permalink -}}
+                    {{- if and $image.resource $.Site.Params.imageProcessing.cover.enabled -}}
+                        {{- $src = ($image.resource.Fill "500x290").RelPermalink -}}
+                    {{- end -}}
                     <a class="editorial-article__image" href="{{ .RelPermalink }}" aria-label="{{ .Title }}">
-                        <img src="{{ $image.permalink }}" loading="lazy" alt="">
+                        <img src="{{ $src }}" width="250" height="145" loading="lazy" alt="">
                     </a>
                 {{ end }}
             </article>
         {{ end }}
     </section>
-
     {{- partial "pagination.html" . -}}
-    {{- partial "footer/footer" . -}}
 {{ end }}

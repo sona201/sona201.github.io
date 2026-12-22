@@ -1,5 +1,7 @@
-/* Shared design tokens: single-column editorial ink & paper palette, zero gradients. */
+/* Site dimensions, typography and palette shared by the two color schemes. */
 :root {
+    color-scheme: light;
+
     --space-1: 4px;
     --space-2: 8px;
     --space-3: 12px;
@@ -31,7 +33,7 @@
     --font-body: 1.68rem;
     --font-entry: 1.85rem;
     --font-subsection: 1.9rem;
-    --font-card-title: 2.05rem;
+    --font-card-title: 2.3rem;
     --font-section: 2.3rem;
     --font-page-title: 2.85rem;
 
@@ -41,65 +43,54 @@
     --line-meta: 1.55;
     --line-code: 1.65;
 
-    --reading-width: 720px;
-    --site-width: 720px;
-    --sidebar-width: 224px;
-    --page-header-height: 58px;
-    --page-gutter: var(--space-6);
-    --page-top-space: var(--space-10);
-    --layout-gap: 40px;
+    --site-width: 1120px;
+    --sidebar-width: 264px;
+    --page-header-height: 56px;
+    --page-gutter: clamp(16px, 3vw, 24px);
+    --layout-gap: 56px;
     --card-padding: var(--space-6);
-    --article-padding: 0px;
     --section-separation: var(--space-8);
     --card-border-radius: var(--radius-card);
     --article-font-size: var(--font-body);
     --article-line-height: var(--line-body);
 
-    /* Warm paper & charcoal ink palette (light mode). */
-    --surface-page: #faf9f6;
+    --surface-page: #fbfaf8;
     --surface-card: #ffffff;
-    --surface-selected: #f1efe9;
-    --surface-accent: #f3f1ec;
-    --surface-navigation: #faf9f6;
-    --text-body: #1c1b19;
-    --text-primary: #1c1b19;
-    --text-secondary: #4e4c47;
-    --text-muted: #7c7972;
-    --text-heading: #141311;
-    --border-subtle: #e7e4dc;
-    --color-accent: #2358c7;
-    --color-accent-strong: #1a449e;
+    --surface-selected: #f2f1ee;
+    --surface-accent: #f3f2ef;
+    --surface-navigation: #fbfaf8;
+    --text-primary: #17181a;
+    --text-heading: #17181a;
+    --text-body: #17181a;
+    --text-secondary: #3b3c41;
+    --text-muted: #6a6b73;
+    --border-subtle: #e8e6e2;
+    --color-accent: #2f6fed;
+    --color-accent-strong: #1f5ad1;
     --color-on-accent: #ffffff;
-    --color-gold: #9a7418;
+    --surface-code-inline: #f3f2ef;
     --surface-gold: #f6e8be;
-    --surface-code-inline: #f1efe9;
-    --text-code-inline: #262522;
-    --surface-table-stripe: #f5f3ee;
-    --shadow-card: none;
 }
 
 :root[data-scheme="dark"] {
-    /* Calm obsidian charcoal & warm parchment ink (dark mode). */
-    --surface-page: #121213;
-    --surface-card: #18181a;
+    color-scheme: dark;
+
+    --surface-page: #101012;
+    --surface-card: #171719;
     --surface-selected: #1f1f22;
-    --surface-accent: #1a1a1d;
-    --surface-navigation: #121213;
-    --text-body: #e7e5e0;
-    --text-primary: #e7e5e0;
-    --text-secondary: #b2afa7;
-    --text-muted: #827f78;
-    --text-heading: #f2f0eb;
+    --surface-accent: #1c1c1f;
+    --surface-navigation: #101012;
+    --text-primary: #ececee;
+    --text-heading: #ececee;
+    --text-body: #ececee;
+    --text-secondary: #c6c6cb;
+    --text-muted: #94959d;
     --border-subtle: #26262a;
-    --color-accent: #7aa2f7;
+    --color-accent: #7ea6ff;
     --color-accent-strong: #9ab9fa;
-    --color-on-accent: #121213;
-    --color-gold: #d4ac4e;
+    --color-on-accent: #101012;
+    --surface-code-inline: #1c1c1f;
     --surface-gold: #463a14;
-    --surface-code-inline: #1f1f23;
-    --text-code-inline: #e7e5e0;
-    --surface-table-stripe: #18181b;
-    --shadow-card: none;
 }
 
 /* Bridge Stack's variables in both modes, matching its dark-mode specificity. */
@@ -116,30 +107,24 @@
     --accent-color-darker: var(--color-accent-strong);
     --accent-color-text: var(--color-on-accent);
     --reading-accent-soft: var(--surface-accent);
-    --reading-navigation: var(--surface-navigation);
     --reading-heading: var(--text-heading);
-    --reading-gold: var(--color-gold);
     --reading-gold-soft: var(--surface-gold);
-    --reading-shadow: var(--shadow-card);
-    --blockquote-background-color: var(--surface-accent);
-    --blockquote-border-size: 2px;
+    --blockquote-background-color: var(--surface-selected);
+    --blockquote-border-size: 4px;
     --code-background-color: var(--surface-code-inline);
-    --code-text-color: var(--text-code-inline);
+    --code-text-color: var(--text-primary);
     --table-border-color: var(--border-subtle);
-    --tr-even-background-color: var(--surface-table-stripe);
+    --tr-even-background-color: var(--surface-accent);
 }
 
 @media (max-width: 767px) {
     :root {
-        --font-card-title: var(--font-entry);
+        --page-header-height: 86px;
+        --font-card-title: 2rem;
         --font-page-title: 2.35rem;
         --font-section: 2.05rem;
         --font-subsection: var(--font-entry);
         --font-code: 1.3rem;
-        --page-header-height: 100px;
-        --page-gutter: var(--space-4);
-        --page-top-space: var(--space-6);
         --card-padding: var(--space-4);
-        --article-padding: 0px;
     }
 }

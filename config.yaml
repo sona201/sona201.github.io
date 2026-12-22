@@ -6,7 +6,7 @@ languageCode: zh-CN
 # 设置使用的主题名称 (默认储存在 /themes/THEMENAME/)
 theme: hugo-theme-stack
 # 分页
-paginate: 5
+paginate: 7
 title: Ricardo
 
 languages:
@@ -48,7 +48,6 @@ params:
 
     footer:
         since: 2020
-        customText: "记录自己"
 
     dateFormat:
         published: 2006-01-02
@@ -65,29 +64,13 @@ params:
     article:
         math: false
         toc: true
-        readingTime: true
         license:
             enabled: true
-            default: Licensed under CC BY-NC-SA 4.0
+            default: CC BY-NC-SA 4.0
 
     comments:
         enabled: true
         provider: disqus
-    widgets:
-        homepage:
-            - type: search
-            - type: archives
-              params:
-                  limit: 5
-            - type: categories
-              params:
-                  limit: 10
-            - type: tag-cloud
-              params:
-                  limit: 10
-        page:
-            - type: toc
-
     # opengraph:
     #     twitter:
     #         # Your Twitter username

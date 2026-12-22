@@ -1,0 +1,5 @@
+{{- $posts := where .RegularPages "Type" "in" .Params.mainSections -}}
+{{- $posts = where $posts "Params.hidden" "!=" true -}}
+{{- $posts = where $posts "Draft" false -}}
+{{- $posts = where $posts "PublishDate" "le" now -}}
+{{- return $posts.ByDate.Reverse -}}

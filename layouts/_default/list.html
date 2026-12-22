@@ -1,7 +1,5 @@
 {{ define "body-class" }}collection-page template-list{{ end }}
 
-{{ define "left-sidebar" }}<!-- Collection pages use the top navigation. -->{{ end }}
-
 {{ define "main" }}
     {{- $isTaxonomy := eq .Kind "taxonomy" -}}
     {{- $articles := where .RegularPages "Params.hidden" "!=" true -}}
@@ -98,5 +96,4 @@
         {{- partial "pagination.html" . -}}
     {{- end -}}
 
-    {{ partialCached "footer/footer" . }}
 {{ end }}

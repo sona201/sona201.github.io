@@ -1,0 +1,5 @@
+{{- /* Publish an alias without changing the page's canonical URL or front matter. */ -}}
+{{- $url := htmlEscape .url -}}
+{{- $html := printf `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>页面已移动</title><link rel="canonical" href="%[1]s"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url=%[1]s"></head><body><a href="%[1]s">前往新地址</a></body></html>` $url -}}
+{{- $alias := resources.FromString (path.Join .path "index.html") $html -}}
+{{- $_ := $alias.RelPermalink -}}

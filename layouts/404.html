@@ -1,0 +1,7 @@
+{{ define "main" }}
+    <div class="not-found-card">
+        <h1 class="article-title">{{ T "notFound.title" }}</h1>
+        <p class="article-subtitle">{{ T "notFound.subtitle" }}</p>
+        <a href="{{ .Site.Home.RelPermalink }}">返回主页</a>
+    </div>
+{{ end }}

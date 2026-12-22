@@ -1,7 +1,5 @@
 {{ define "body-class" }}collection-page template-search{{ end }}
 
-{{ define "left-sidebar" }}<!-- Search uses the full collection column. -->{{ end }}
-
 {{ define "main" }}
     <section class="collection-header search-header">
         <h1 class="collection-title">{{ .Title }}</h1>
@@ -33,5 +31,4 @@
     {{- $searchScript := resources.Get "ts/search.ts" | js.Build $opts -}}
     <script src="{{ $searchScript.RelPermalink }}" defer></script>
 
-    {{ partial "footer/footer" . }}
 {{ end }}

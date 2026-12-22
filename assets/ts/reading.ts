@@ -1,4 +1,4 @@
-type ReadingToggle = 'focus' | 'spotlight' | 'serif' | 'warm';
+type ReadingToggle = 'focus' | 'spotlight' | 'anchors' | 'serif' | 'warm';
 type ReadingFontSize = 'standard' | 'large' | 'xlarge';
 type ReadingSettings = Record<ReadingToggle, boolean> & { size: ReadingFontSize };
 const storageKey = 'RicardoReadingPreferences';
@@ -9,11 +9,128 @@ const fontSizeLabels: Record<ReadingFontSize, string> = {
     xlarge: '大号字体'
 };
 const toggleLabels: Record<ReadingToggle, string> = {
-    focus: '专注模式',
+    focus: '沉浸阅读',
     spotlight: '段聚焦',
+    anchors: 'ADHD 阅读',
     serif: '宋体排版',
     warm: '暖纸底色'
 };
+
+const ANCHOR_COLOR_COUNT = 4;
+const ANCHOR_SKIP_SELECTOR = 'pre, code, .code-block, table, kbd, samp, script, style, svg, button, mark, a, h1, h2, h3, h4, h5, h6, figcaption, .reading-anchor';
+const ANCHOR_TOKEN_RE = /[\u4e00-\u9fff]|[A-Za-z0-9]+|[^\u4e00-\u9fffA-Za-z0-9]+/g;
+const ANCHOR_CANDIDATE_RE = /^([\u4e00-\u9fff]|[A-Za-z0-9]{2,})$/;
+
+function createSeededRandom(seed: number) {
+    let state = seed >>> 0;
+    return () => {
+        state = (state + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(state ^ (state >>> 15), 1 | state);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function hashSeed(text: string) {
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+}
+
+function applyVisualAnchors(root: HTMLElement) {
+    if (root.dataset.anchorsApplied === 'true') return;
+
+    const rand = createSeededRandom(hashSeed(window.location.pathname || 'reading-anchors'));
+    const nextStride = () => 5 + Math.floor(rand() * 5); // 5–9 valid tokens between anchors
+    let remaining = 2 + Math.floor(rand() * 3);
+    let lastColor = -1;
+
+    const pickColor = () => {
+        let color = Math.floor(rand() * ANCHOR_COLOR_COUNT);
+        if (color === lastColor) {
+            color = (color + 1 + Math.floor(rand() * (ANCHOR_COLOR_COUNT - 1))) % ANCHOR_COLOR_COUNT;
+        }
+        lastColor = color;
+        return color + 1;
+    };
+
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            const parent = node.parentElement;
+            if (!parent) return NodeFilter.FILTER_REJECT;
+            if (!parent.closest('p, li, blockquote')) return NodeFilter.FILTER_REJECT;
+            if (parent.closest(ANCHOR_SKIP_SELECTOR)) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+        }
+    });
+
+    const textNodes: Text[] = [];
+    let current = walker.nextNode();
+    while (current) {
+        textNodes.push(current as Text);
+        current = walker.nextNode();
+    }
+
+    for (const textNode of textNodes) {
+        const text = textNode.nodeValue || '';
+        const tokens = text.match(ANCHOR_TOKEN_RE);
+        if (!tokens || !tokens.length) continue;
+
+        let changed = false;
+        const fragment = document.createDocumentFragment();
+        let buffer = '';
+
+        const flushBuffer = () => {
+            if (!buffer) return;
+            fragment.appendChild(document.createTextNode(buffer));
+            buffer = '';
+        };
+
+        for (const token of tokens) {
+            if (!ANCHOR_CANDIDATE_RE.test(token)) {
+                buffer += token;
+                continue;
+            }
+            if (remaining <= 0) {
+                flushBuffer();
+                const span = document.createElement('span');
+                span.className = `reading-anchor reading-anchor--c${pickColor()}`;
+                span.textContent = token;
+                fragment.appendChild(span);
+                changed = true;
+                remaining = nextStride();
+            } else {
+                remaining -= 1;
+                buffer += token;
+            }
+        }
+
+        if (changed) {
+            flushBuffer();
+            textNode.parentNode?.replaceChild(fragment, textNode);
+        }
+    }
+
+    root.dataset.anchorsApplied = 'true';
+}
+
+function clearVisualAnchors(root: HTMLElement) {
+    if (root.dataset.anchorsApplied !== 'true') return;
+    const spans = root.querySelectorAll<HTMLSpanElement>('span.reading-anchor');
+    const parents = new Set<Node>();
+    spans.forEach(span => {
+        const parent = span.parentNode;
+        if (!parent) return;
+        parent.replaceChild(document.createTextNode(span.textContent || ''), span);
+        parents.add(parent);
+    });
+    parents.forEach(parent => parent.normalize());
+    delete root.dataset.anchorsApplied;
+}
 
 export function setupReadingTools() {
     const toolbar = document.querySelector<HTMLElement>('.reading-tools');
@@ -31,6 +148,7 @@ export function setupReadingTools() {
     const settings: ReadingSettings = {
         focus: false,
         spotlight: false,
+        anchors: false,
         serif: false,
         warm: false,
         size: 'standard'
@@ -38,7 +156,7 @@ export function setupReadingTools() {
 
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
-        for (const option of ['focus', 'spotlight', 'serif', 'warm'] as ReadingToggle[]) {
+        for (const option of ['focus', 'spotlight', 'anchors', 'serif', 'warm'] as ReadingToggle[]) {
             settings[option] = saved?.[option] === true;
         }
         // Migrate legacy "guide" preference smoothly to "spotlight".
@@ -115,16 +233,23 @@ export function setupReadingTools() {
         keyboardSpotlight = false;
         document.body.dataset.readingFocus = String(settings.focus);
         document.body.dataset.readingSpotlight = String(settings.spotlight);
+        document.body.dataset.readingAnchors = String(settings.anchors);
         document.body.dataset.readingSerif = String(settings.serif);
         document.body.dataset.readingWarm = String(settings.warm);
         document.body.dataset.readingSize = settings.size;
+
+        if (settings.anchors) {
+            applyVisualAnchors(content!);
+        } else {
+            clearVisualAnchors(content!);
+        }
 
         buttons.forEach(button => {
             const option = button.dataset.readingOption as ReadingToggle;
             button.setAttribute('aria-pressed', String(settings[option]));
         });
         if (focusButton) {
-            focusButton.textContent = settings.focus ? '退出专注' : '专注模式';
+            focusButton.textContent = settings.focus ? '退出沉浸' : '沉浸阅读';
         }
         const sizeIndex = fontSizes.indexOf(settings.size);
         if (decreaseButton) decreaseButton.disabled = sizeIndex <= 0;
@@ -204,7 +329,7 @@ export function setupReadingTools() {
             settings.focus = false;
             applySettings();
             saveSettings();
-            if (status) status.textContent = '专注模式已关闭';
+            if (status) status.textContent = '沉浸阅读已关闭';
         }
         if (!settings.spotlight || !event.altKey || !['ArrowDown', 'ArrowUp'].includes(event.key) || (event.target as Element).closest('input, textarea, select, [contenteditable="true"]')) return;
         event.preventDefault();
