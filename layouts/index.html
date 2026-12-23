@@ -1,9 +1,21 @@
 {{ define "body-class" }}homepage{{ end }}
 
 {{ define "main" }}
-    {{- $posts := partialCached "helper/visible-posts" .Site -}}
+    {{- $stats := partialCached "sidebar/stats" .Site -}}
+    {{- $posts := $stats.posts -}}
     {{- $pag := .Paginate $posts -}}
     <h1 class="visually-hidden">{{ .Site.Title }} · 最新文章{{ if gt $pag.PageNumber 1 }} · 第 {{ $pag.PageNumber }} 页{{ end }}</h1>
+    {{- with $stats.categories -}}
+        <nav class="home-categories" aria-label="高频分类">
+            <a class="home-categories__item home-categories__item--active" href="{{ "" | relLangURL }}" aria-current="page">全部</a>
+            {{- range first 7 . -}}
+                <a class="home-categories__item" href="{{ .page.RelPermalink }}">{{ .page.LinkTitle }}<span>{{ .count }}</span></a>
+            {{- end -}}
+            {{- if gt (len .) 7 -}}
+                <a class="home-categories__item home-categories__more" href="{{ "categories/" | relLangURL }}">全部分类 →</a>
+            {{- end -}}
+        </nav>
+    {{- end -}}
     <section class="editorial-article-list" aria-label="最新文章">
         {{ range $pag.Pages }}
             {{ $image := partialCached "helper/image" (dict "Context" . "Type" "articleList") .RelPermalink "articleList" }}

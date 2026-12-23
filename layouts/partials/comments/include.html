@@ -1,0 +1,4 @@
+{{- if .Site.Params.comments.enabled -}}
+    {{- $provider := default "disqus" .Site.Params.comments.provider -}}
+    {{- partial (printf "comments/provider/%s.html" $provider) . -}}
+{{- end -}}

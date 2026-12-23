@@ -6,7 +6,12 @@
                 {{- if .enabled -}}
                     {{- $src := .src -}}
                     {{- if .local -}}
-                        {{- $src = ((resources.Get .src).Fill "96x96").RelPermalink -}}
+                        {{- $res := resources.Get .src -}}
+                        {{- if eq (path.Ext .src) ".svg" -}}
+                            {{- $src = ($res | fingerprint).RelPermalink -}}
+                        {{- else -}}
+                            {{- $src = ($res.Fill "96x96").RelPermalink -}}
+                        {{- end -}}
                     {{- end -}}
                     <img src="{{ $src }}" width="48" height="48" alt="{{ $.Site.Title }} 的头像">
                 {{- end -}}
@@ -28,20 +33,18 @@
         {{- end -}}
     </section>
 
-    <div class="sidebar-sections{{ if .Scratch.Get "TOCEnabled" }} sidebar-sections--toc{{ end }}">
-        {{- if .Scratch.Get "IsArticle" -}}
-            {{- if .Scratch.Get "TOCEnabled" -}}
-                <section class="sidebar-toc" aria-label="文章目录">
-                    <h2>目录</h2>
-                    {{ .TableOfContents }}
-                </section>
+    <div class="sidebar-sections">
+        {{- $featured := where $stats.posts "Params.featured" true -}}
+        {{- if lt (len $featured) 4 -}}
+            {{- $recentTop := first 3 $stats.posts -}}
+            {{- $candidates := sort $stats.posts "WordCount" "desc" -}}
+            {{- range $candidates -}}
+                {{- if and (lt (len $featured) 4) (not (in $featured .)) (not (in $recentTop .)) -}}
+                    {{- $featured = $featured | append . -}}
+                {{- end -}}
             {{- end -}}
-            {{- $related := first 5 (intersect (.Site.RegularPages.Related .) $stats.posts) -}}
-            {{- partial "sidebar/posts" (dict "title" "相关文章" "posts" $related) -}}
-        {{- else -}}
-            {{- partial "sidebar/posts" (dict "title" "最近文章" "posts" (first 4 $stats.posts)) -}}
         {{- end -}}
-
+        {{- partial "sidebar/posts" (dict "title" "精选长文" "posts" (first 4 $featured)) -}}
         {{- with $stats.categories -}}
             <section class="sidebar-categories">
                 <h2>分类</h2>

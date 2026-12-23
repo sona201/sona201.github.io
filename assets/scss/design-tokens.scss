@@ -29,68 +29,70 @@
 
     --font-small: 1.3rem;
     --font-ui: 1.4rem;
-    --font-code: 1.38rem;
-    --font-body: 1.68rem;
-    --font-entry: 1.85rem;
-    --font-subsection: 1.9rem;
-    --font-card-title: 2.3rem;
-    --font-section: 2.3rem;
-    --font-page-title: 2.85rem;
+    --font-code: 1.4rem;
+    --font-body: 1.6rem;
+    --font-entry: 1.8rem;
+    --font-subsection: 1.85rem;
+    --font-card-title: 2.1rem;
+    --font-section: 2.2rem;
+    --font-page-title: 3rem;
 
-    --line-body: 1.88;
-    --line-summary: 1.75;
+    --line-body: 1.8;
+    --line-summary: 1.7;
     --line-heading: 1.4;
     --line-meta: 1.55;
     --line-code: 1.65;
 
     --site-width: 1120px;
-    --sidebar-width: 264px;
+    --sidebar-width: 272px;
     --page-header-height: 56px;
     --page-gutter: clamp(16px, 3vw, 24px);
-    --layout-gap: 56px;
+    --layout-gap: 28px;
     --card-padding: var(--space-6);
     --section-separation: var(--space-8);
     --card-border-radius: var(--radius-card);
     --article-font-size: var(--font-body);
     --article-line-height: var(--line-body);
 
-    --surface-page: #fbfaf8;
+    --surface-page: #f5f7fa;
     --surface-card: #ffffff;
-    --surface-selected: #f2f1ee;
-    --surface-accent: #f3f2ef;
-    --surface-navigation: #fbfaf8;
-    --text-primary: #17181a;
-    --text-heading: #17181a;
-    --text-body: #17181a;
-    --text-secondary: #3b3c41;
-    --text-muted: #6a6b73;
-    --border-subtle: #e8e6e2;
-    --color-accent: #2f6fed;
-    --color-accent-strong: #1f5ad1;
+    --surface-selected: #f2f4f7;
+    --surface-accent: #f6f8fa;
+    --surface-navigation: #ffffff;
+    --text-primary: #22262b;
+    --text-heading: #111827;
+    --text-body: #22262b;
+    --text-secondary: #4b5563;
+    --text-muted: #6b7280;
+    --border-subtle: #e5e7eb;
+    --border-accent: #93b4d8;
+    --color-accent: #1d5fd6;
+    --color-accent-strong: #154ab0;
     --color-on-accent: #ffffff;
-    --surface-code-inline: #f3f2ef;
-    --surface-gold: #f6e8be;
+    --surface-code-inline: #f3f4f6;
+    --surface-gold: #fef08a;
 }
 
 :root[data-scheme="dark"] {
     color-scheme: dark;
 
-    --surface-page: #101012;
-    --surface-card: #171719;
-    --surface-selected: #1f1f22;
-    --surface-accent: #1c1c1f;
-    --surface-navigation: #101012;
-    --text-primary: #ececee;
-    --text-heading: #ececee;
-    --text-body: #ececee;
-    --text-secondary: #c6c6cb;
-    --text-muted: #94959d;
-    --border-subtle: #26262a;
-    --color-accent: #7ea6ff;
-    --color-accent-strong: #9ab9fa;
-    --color-on-accent: #101012;
-    --surface-code-inline: #1c1c1f;
-    --surface-gold: #463a14;
+    --surface-page: #0f1115;
+    --surface-card: #171a20;
+    --surface-selected: #20242c;
+    --surface-accent: #1d2129;
+    --surface-navigation: #171a20;
+    --text-primary: #dce1e8;
+    --text-heading: #f1f5f9;
+    --text-body: #dce1e8;
+    --text-secondary: #9ea7b4;
+    --text-muted: #76808f;
+    --border-subtle: #272c36;
+    --border-accent: #4c6e99;
+    --color-accent: #6ea8fe;
+    --color-accent-strong: #93c0ff;
+    --color-on-accent: #0f1115;
+    --surface-code-inline: #1f232b;
+    --surface-gold: #473d14;
 }
 
 /* Bridge Stack's variables in both modes, matching its dark-mode specificity. */
@@ -115,6 +117,22 @@
     --code-text-color: var(--text-primary);
     --table-border-color: var(--border-subtle);
     --tr-even-background-color: var(--surface-accent);
+}
+
+@media (min-width: 1400px) {
+    :root {
+        --site-width: 1280px;
+        --sidebar-width: 296px;
+        --layout-gap: 32px;
+    }
+}
+
+@media (min-width: 1680px) {
+    :root {
+        --site-width: 1380px;
+        --sidebar-width: 312px;
+        --layout-gap: 36px;
+    }
 }
 
 @media (max-width: 767px) {

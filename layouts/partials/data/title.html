@@ -1,0 +1,12 @@
+{{- $title := .Title -}}
+{{- $siteTitle := .Site.Title -}}
+{{- if .IsHome -}}
+    {{- $title = $siteTitle -}}
+{{- else if eq .Kind "term" -}}
+    {{- $title = printf "%s: %s - %s" (title .Data.Singular) $title $siteTitle -}}
+{{- else if and $title (ne $title $siteTitle) -}}
+    {{- $title = printf "%s - %s" $title $siteTitle -}}
+{{- else -}}
+    {{- $title = $siteTitle -}}
+{{- end -}}
+{{- return $title -}}

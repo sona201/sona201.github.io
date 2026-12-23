@@ -1,0 +1,13 @@
+{{- $defaultColorScheme := default "auto" .Site.Params.colorScheme.default -}}
+<script>
+(function() {
+    var key = 'StackColorScheme';
+    var saved = localStorage.getItem(key);
+    if (!saved) {
+        saved = '{{ $defaultColorScheme }}';
+        localStorage.setItem(key, saved);
+    }
+    var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.scheme = (saved === 'dark' || (saved === 'auto' && prefersDark)) ? 'dark' : 'light';
+})();
+</script>

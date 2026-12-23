@@ -1,0 +1,3 @@
+{{- $opts := dict "minify" hugo.IsProduction "targetPath" "ts/custom.js" -}}
+{{- $customScript := resources.Get "ts/custom.ts" | js.Build $opts | fingerprint -}}
+<script type="text/javascript" src="{{ $customScript.RelPermalink }}" defer></script>

@@ -1,0 +1,17 @@
+<div class="article-list--compact links">
+    {{- range .Params.links -}}
+        <article>
+            <a href="{{ .website }}" target="_blank" rel="noopener">
+                <div class="article-details">
+                    <h2 class="article-title">{{- .title -}}</h2>
+                    <footer class="article-time">
+                        {{- with .description -}}{{ . }}{{- else -}}{{ .website }}{{- end -}}
+                    </footer>
+                </div>
+                {{- with .image -}}
+                    <div class="article-image"><img src="{{ . }}" loading="lazy" alt=""></div>
+                {{- end -}}
+            </a>
+        </article>
+    {{- end -}}
+</div>

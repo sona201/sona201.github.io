@@ -3,8 +3,6 @@ baseurl: https://sona201.github.io/
 # 语言编码(中文: zh-CN)
 # languageCode: en-us
 languageCode: zh-CN
-# 设置使用的主题名称 (默认储存在 /themes/THEMENAME/)
-theme: hugo-theme-stack
 # 分页
 paginate: 7
 title: Ricardo
@@ -44,7 +42,7 @@ params:
         - post
     featuredImageField: image
     rssFullContent: true
-    favicon: /images/favicon.ico
+    favicon: /images/favicon.svg
 
     footer:
         since: 2020
@@ -59,7 +57,7 @@ params:
         avatar:
             enabled: true
             local: true
-            src: img/avatar.png
+            src: img/avatar.svg
 
     article:
         math: false

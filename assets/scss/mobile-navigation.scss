@@ -18,6 +18,15 @@
         }
     }
 
+    .top-navigation__search kbd { display: none; }
     .top-navigation__theme#dark-mode-toggle { width: 38px; height: 38px; }
     .reading-tools button { min-height: 36px; }
+    .home-categories {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: var(--space-3);
+        &::-webkit-scrollbar { display: none; }
+    }
 }

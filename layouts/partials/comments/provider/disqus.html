@@ -1,0 +1,14 @@
+{{- $shortname := .Site.Config.Services.Disqus.Shortname -}}
+{{- if $shortname -}}
+<section class="disqus-container" id="comments" aria-label="评论区"
+    data-disqus-shortname="{{ $shortname }}"
+    data-disqus-url="{{ .Permalink }}"
+    data-disqus-identifier="{{ .RelPermalink }}">
+    <div id="disqus_thread">
+        <p class="disqus-placeholder">
+            <span>评论区将在滚动到此处时按需加载。</span>
+            <button type="button" class="disqus-load-btn" data-load-disqus>立即加载评论</button>
+        </p>
+    </div>
+</section>
+{{- end -}}

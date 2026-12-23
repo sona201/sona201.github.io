@@ -1,0 +1,10 @@
+{{- $description := .Site.Params.sidebar.subtitle -}}
+{{- if .Site.Params.description -}}
+    {{- $description = .Site.Params.description -}}
+{{- end -}}
+{{- if .Description -}}
+    {{- $description = .Description -}}
+{{- else if .IsPage -}}
+    {{- $description = .Summary -}}
+{{- end -}}
+{{- return (trim ($description | plainify) " \n\r\t") -}}

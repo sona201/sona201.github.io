@@ -1,0 +1,77 @@
+/* Standalone minimal stylesheet (detached from hugo-theme-stack). */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html {
+    font-size: 62.5%;
+    overflow-y: scroll;
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+img, svg, video {
+    max-width: 100%;
+    height: auto;
+}
+
+/* Dark mode toggle icon state */
+.top-navigation__theme#dark-mode-toggle {
+    display: inline-flex;
+    align-items: center;
+    .icon-tabler-toggle-right { display: none; }
+    .icon-tabler-toggle-left { display: block; }
+}
+:root[data-scheme="dark"] .top-navigation__theme#dark-mode-toggle {
+    .icon-tabler-toggle-left { display: none; }
+    .icon-tabler-toggle-right { display: block; }
+}
+
+.article-tags {
+    display: flex;
+    align-items: center;
+}
+
+.article-page .disqus-container {
+    padding: var(--space-5);
+    border-radius: var(--radius-panel);
+    background: var(--surface-accent);
+}
+.disqus-placeholder {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--font-ui);
+}
+.disqus-load-btn {
+    padding: 6px 14px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
+    background: var(--surface-card);
+    color: var(--text-primary);
+    font-size: var(--font-small);
+    cursor: pointer;
+    &:hover {
+        color: var(--color-accent);
+        border-color: var(--color-accent);
+    }
+}
+
+.article-content .code-block .copyCodeButton {
+    position: absolute;
+    cursor: pointer;
+}
+
+@import "custom";

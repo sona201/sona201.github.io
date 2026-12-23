@@ -17,11 +17,18 @@
             {{ end }}
         </nav>
 
-        {{ if (default false .Site.Params.colorScheme.toggle) }}
-            <button class="top-navigation__theme" id="dark-mode-toggle" type="button" aria-label="切换浅色或深色模式" title="切换浅色或深色模式">
-                {{ partial "helper/icon" "toggle-left" }}
-                {{ partial "helper/icon" "toggle-right" }}
-            </button>
-        {{ end }}
+        <div class="top-navigation__actions">
+            <a class="top-navigation__search" href="{{ "search/" | relLangURL }}" aria-label="搜索文章（快捷键 / 或 Cmd+K）" title="搜索文章（/ 或 Cmd+K）">
+                {{ partial "helper/icon" "search" }}
+                <span>搜索</span>
+                <kbd>/</kbd>
+            </a>
+            {{ if (default false .Site.Params.colorScheme.toggle) }}
+                <button class="top-navigation__theme" id="dark-mode-toggle" type="button" aria-label="切换浅色或深色模式" title="切换浅色或深色模式">
+                    {{ partial "helper/icon" "toggle-left" }}
+                    {{ partial "helper/icon" "toggle-right" }}
+                </button>
+            {{ end }}
+        </div>
     </div>
 </header>

@@ -7,10 +7,4 @@ slug: "search"
 outputs:
     - HTML
     - JSON
-menu:
-    main:
-        name: "搜索"
-        weight: -60
-        params:
-            icon: search
 ---

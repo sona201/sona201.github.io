@@ -4,6 +4,15 @@
 <div class="reading-tools" role="group" aria-label="阅读辅助" hidden>
     <div class="reading-tools__inner">
         <div class="reading-tools__buttons">
+            {{- if .Scratch.Get "TOCEnabled" -}}
+                <div class="reading-toc">
+                    <button type="button" data-toc-toggle aria-expanded="false" aria-controls="reading-toc-popover" title="展开或收起文章目录">目录</button>
+                    <nav id="reading-toc-popover" class="reading-toc-popover" aria-label="文章目录" hidden>
+                        <div class="reading-toc-popover__title">文章目录</div>
+                        {{ .TableOfContents }}
+                    </nav>
+                </div>
+            {{- end -}}
             <button type="button" data-reading-option="focus" aria-pressed="false" title="隐藏导航与侧栏，展开字体、暖纸与字号调节；Esc 退出">沉浸阅读</button>
             <button type="button" data-reading-option="spotlight" aria-pressed="false" title="突出当前段落、柔化其余段落；鼠标指向或 Alt + 上下方向键切换">段聚焦</button>
             <button type="button" data-reading-option="anchors" aria-pressed="false" title="为正文随机点缀柔和色块，帮助 ADHD 或容易走神的读者聚焦视线、减少跳行">ADHD 阅读</button>

@@ -3,6 +3,9 @@
 {{- range $public -}}
     {{- $categories := slice -}}
     {{- with .Params.categories -}}{{- $categories = . -}}{{- end -}}
-    {{- $result = $result | append (dict "title" .Title "date" (.Date.Format "2006-01-02") "permalink" .RelPermalink "content" .Plain "categories" $categories) -}}
+    {{- $noCode := replaceRE "(?s)<pre[^>]*>.*?</pre>" " " .Content -}}
+    {{- $clean := trim (replaceRE "\\s+" " " ($noCode | plainify)) " " -}}
+    {{- $excerpt := $clean | truncate 2400 "" -}}
+    {{- $result = $result | append (dict "title" .Title "date" (.Date.Format "2006-01-02") "permalink" .RelPermalink "content" $excerpt "categories" $categories) -}}
 {{- end -}}
 {{- jsonify $result -}}

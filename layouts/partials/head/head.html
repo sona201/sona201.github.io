@@ -20,7 +20,7 @@
 {{- end -}}
 
 {{ with .Site.Params.favicon }}
-    <link rel="shortcut icon" href="{{ . }}" />
+    <link rel="icon" {{ if eq (path.Ext .) ".svg" }}type="image/svg+xml" {{ end }}href="{{ . }}" />
 {{ end }}
 
 {{- template "_internal/google_analytics.html" . -}}
