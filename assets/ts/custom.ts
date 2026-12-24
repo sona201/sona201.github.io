@@ -171,12 +171,22 @@ function setupImageLightbox() {
     });
 }
 
+function syncGiscusTheme(scheme: 'light' | 'dark') {
+    const iframe = document.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
+    if (!iframe || !iframe.contentWindow) return;
+    iframe.contentWindow.postMessage(
+        { giscus: { setConfig: { theme: scheme === 'dark' ? 'dark_dimmed' : 'light' } } },
+        'https://giscus.app'
+    );
+}
+
 function setupColorSchemeToggle() {
     const toggle = document.querySelector<HTMLButtonElement>('#dark-mode-toggle');
     if (!toggle) return;
     const key = 'StackColorScheme';
     const apply = (scheme: 'light' | 'dark') => {
         document.documentElement.dataset.scheme = scheme;
+        syncGiscusTheme(scheme);
     };
 
     toggle.addEventListener('click', () => {
@@ -267,6 +277,47 @@ function setupLazyDisqus() {
     }
 }
 
+function setupLazyGiscus() {
+    const container = document.querySelector<HTMLElement>('.giscus-container[data-giscus-repo]');
+    if (!container) return;
+
+    let loaded = false;
+    const loadGiscus = () => {
+        if (loaded) return;
+        loaded = true;
+        const scheme = document.documentElement.dataset.scheme === 'dark' ? 'dark_dimmed' : 'light';
+        const script = document.createElement('script');
+        script.src = 'https://giscus.app/client.js';
+        script.async = true;
+        script.crossOrigin = 'anonymous';
+        script.setAttribute('data-repo', container.dataset.giscusRepo || '');
+        script.setAttribute('data-repo-id', container.dataset.giscusRepoId || '');
+        script.setAttribute('data-category', container.dataset.giscusCategory || '');
+        script.setAttribute('data-category-id', container.dataset.giscusCategoryId || '');
+        script.setAttribute('data-mapping', container.dataset.giscusMapping || 'pathname');
+        script.setAttribute('data-strict', container.dataset.giscusStrict || '0');
+        script.setAttribute('data-reactions-enabled', container.dataset.giscusReactionsEnabled || '1');
+        script.setAttribute('data-emit-metadata', container.dataset.giscusEmitMetadata || '0');
+        script.setAttribute('data-input-position', container.dataset.giscusInputPosition || 'top');
+        script.setAttribute('data-theme', scheme);
+        script.setAttribute('data-lang', container.dataset.giscusLang || 'zh-CN');
+        script.setAttribute('data-loading', 'lazy');
+        container.appendChild(script);
+    };
+
+    if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+                observer.disconnect();
+                loadGiscus();
+            }
+        }, { rootMargin: '250px' });
+        observer.observe(container);
+    } else {
+        loadGiscus();
+    }
+}
+
 // This deferred script runs after the article DOM is parsed, before image loading finishes.
 setupColorSchemeToggle();
 setupReadingTools();
@@ -276,3 +327,4 @@ setupSearchShortcut();
 setupImageLightbox();
 setupCodeCopyButtons();
 setupLazyDisqus();
+setupLazyGiscus();

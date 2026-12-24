@@ -1,0 +1,16 @@
+{{- $giscus := .Site.Params.comments.giscus -}}
+{{- if and $giscus.repo $giscus.repoId $giscus.category $giscus.categoryId -}}
+<section class="giscus-container" id="comments" aria-label="评论区"
+    data-giscus-repo="{{ $giscus.repo }}"
+    data-giscus-repo-id="{{ $giscus.repoId }}"
+    data-giscus-category="{{ $giscus.category }}"
+    data-giscus-category-id="{{ $giscus.categoryId }}"
+    data-giscus-mapping="{{ default "pathname" $giscus.mapping }}"
+    data-giscus-strict="{{ default "0" $giscus.strict }}"
+    data-giscus-reactions-enabled="{{ default "1" $giscus.reactionsEnabled }}"
+    data-giscus-emit-metadata="{{ default "0" $giscus.emitMetadata }}"
+    data-giscus-input-position="{{ default "top" $giscus.inputPosition }}"
+    data-giscus-lang="{{ default "zh-CN" $giscus.lang }}">
+    <div class="giscus"></div>
+</section>
+{{- end -}}

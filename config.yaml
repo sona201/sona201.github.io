@@ -14,7 +14,7 @@ languages:
         weight: 1
 
 # Change it to your Disqus shortname before using
-disqusShortname: sona201
+# disqusShortname: sona201
 
 # GA Tracking ID
 googleAnalytics: G-3XEF98HG0J
@@ -68,7 +68,18 @@ params:
 
     comments:
         enabled: true
-        provider: disqus
+        provider: giscus
+        giscus:
+            repo: sona201/sona201.github.io
+            repoId: "R_kgDOICFJLQ"
+            category: Announcements
+            categoryId: "DIC_kwDOICFJLc4DOPZy"
+            mapping: pathname
+            strict: "0"
+            reactionsEnabled: "1"
+            emitMetadata: "0"
+            inputPosition: top
+            lang: zh-CN
     # opengraph:
     #     twitter:
     #         # Your Twitter username

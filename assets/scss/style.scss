@@ -40,10 +40,13 @@ img, svg, video {
     align-items: center;
 }
 
-.article-page .disqus-container {
+.article-page .disqus-container,
+.article-page .giscus-container {
+    margin-top: var(--space-10);
     padding: var(--space-5);
+    border: 1px solid var(--border-subtle);
     border-radius: var(--radius-panel);
-    background: var(--surface-accent);
+    background: var(--surface-card);
 }
 .disqus-placeholder {
     margin: 0;
