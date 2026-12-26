@@ -55,7 +55,7 @@
 
     --measure-prose: 40ic;
 
-    --site-width: 1120px;
+    --site-width: 1080px;
     --sidebar-width: 272px;
     --page-header-height: 56px;
     --page-gutter: clamp(16px, 3vw, 24px);
@@ -129,22 +129,6 @@
     --code-text-color: var(--text-primary);
     --table-border-color: var(--border-subtle);
     --tr-even-background-color: var(--surface-accent);
-}
-
-@media (min-width: 1400px) {
-    :root {
-        --site-width: 1280px;
-        --sidebar-width: 296px;
-        --layout-gap: 32px;
-    }
-}
-
-@media (min-width: 1680px) {
-    :root {
-        --site-width: 1380px;
-        --sidebar-width: 312px;
-        --layout-gap: 36px;
-    }
 }
 
 @media (max-width: 767px) {
