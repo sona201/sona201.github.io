@@ -86,7 +86,7 @@
     }
     .lntd:last-child { min-width: 0; padding-left: var(--space-3); }
     .lntd:last-child pre { overflow: visible; }
-    .lnt, .ln { margin: 0; padding: 0; color: var(--code-block-muted); }
+    .lnt, .ln { margin: 0; padding: 0; color: var(--code-block-muted); font-variant-numeric: tabular-nums; }
     .ln { margin-right: var(--space-3); user-select: none; }
     .hl { background: var(--code-line-highlight); }
 

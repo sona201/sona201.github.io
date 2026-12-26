@@ -38,9 +38,7 @@
 /* Minimal, cardless reading toolbar in normal mode. */
 .reading-tools {
     margin-top: var(--space-5);
-    padding: 8px 0;
-    border-top: 1px solid var(--card-separator-color);
-    border-bottom: 1px solid var(--card-separator-color);
+    padding: 4px 0;
     background: transparent;
     font-size: var(--font-small);
     line-height: 1.5;
@@ -128,7 +126,7 @@
     margin-left: var(--space-2);
     text-align: right;
     color: var(--card-text-color-tertiary);
-    font-size: 1.2rem;
+    font-size: var(--font-xs);
     font-variant-numeric: tabular-nums;
 }
 .reading-tools button {
@@ -201,9 +199,9 @@
     }
 }
 
-/* Keep the reading column and the fixed toolbar on the same measure. */
+/* Keep the reading column and the fixed toolbar on the same 40-char measure. */
 [data-reading-focus="true"] {
-    --focus-width: 660px;
+    --focus-width: 704px;
 
     .top-navigation,
     .disqus-container,
@@ -217,8 +215,14 @@
         display: block;
         width: calc(100% - var(--page-gutter) * 2);
         max-width: var(--focus-width);
-        padding: calc(var(--reading-toolbar-height, 46px) + var(--space-10)) 0 0;
+        padding: calc(var(--reading-toolbar-height, 46px) + var(--space-10)) 0 var(--space-12);
 
+        > main.main {
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+        }
         > .site-sidebar, > .right-sidebar { display: none; }
     }
 
@@ -244,32 +248,45 @@
 
     .article-page .main-article .article-header .article-title {
         font-size: clamp(2.4rem, 3.4vw, 3.05rem);
-        line-height: 1.32;
+        line-height: var(--line-title);
+        letter-spacing: var(--tracking-display);
     }
 
     .article-content {
         --reading-font-size: 1.76rem;
-        --reading-line-height: 1.95;
-        --reading-letter-spacing: .022em;
+        --reading-line-height: 1.85;
+        --reading-letter-spacing: .015em;
+
+        > p, > ul, > ol, > h1, > h2, > h3, > h4, > h5, > h6 {
+            max-width: none;
+        }
     }
 
     &[data-reading-serif="true"] {
         .article-header .article-title,
         .article-content {
             --reading-font-family: var(--serif-font-family);
-            --reading-letter-spacing: .035em;
+            --reading-letter-spacing: .025em;
             font-family: var(--serif-font-family);
         }
     }
 
-    &[data-reading-size="large"] .article-content {
-        --reading-font-size: 1.9rem;
-        --reading-line-height: 1.98;
+    &[data-reading-size="large"] {
+        --focus-width: 760px;
+
+        .article-content {
+            --reading-font-size: 1.9rem;
+            --reading-line-height: 1.88;
+        }
     }
 
-    &[data-reading-size="xlarge"] .article-content {
-        --reading-font-size: 2.04rem;
-        --reading-line-height: 2;
+    &[data-reading-size="xlarge"] {
+        --focus-width: 816px;
+
+        .article-content {
+            --reading-font-size: 2.04rem;
+            --reading-line-height: 1.9;
+        }
     }
 
     /* Warm matte rice-paper tint in Focus Mode (light mode). */

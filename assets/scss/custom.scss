@@ -13,11 +13,18 @@ body {
     font-family: var(--base-font-family);
     font-size: var(--font-body);
     line-height: var(--line-body);
-    font-feature-settings: "kern" 1;
+    font-kerning: normal;
+    font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+    text-autospace: normal;
     -webkit-font-smoothing: antialiased;
 }
 
 button, input, select, textarea { font-family: inherit; }
+
+code, kbd, samp, pre {
+    font-family: var(--code-font-family);
+    text-autospace: no-autospace;
+}
 
 .article-title {
     margin: 0;
@@ -46,15 +53,16 @@ button, input, select, textarea { font-family: inherit; }
 
     .article-header .article-details {
         padding: 0;
-        gap: var(--space-3);
+        gap: var(--space-2);
     }
 
     .article-header .article-title {
         color: var(--reading-heading);
         font-size: var(--font-page-title);
-        line-height: 1.32;
+        line-height: var(--line-title);
         font-weight: 650;
-        letter-spacing: -.022em;
+        letter-spacing: var(--tracking-display);
+        text-wrap: balance;
     }
 
     .article-header .article-image img {
@@ -70,6 +78,7 @@ button, input, select, textarea { font-family: inherit; }
 .article-tags {
     flex-wrap: wrap;
     gap: var(--space-2);
+    margin-top: var(--space-2);
 
     a {
         padding: 3px 9px;
@@ -77,7 +86,7 @@ button, input, select, textarea { font-family: inherit; }
         border-radius: 5px;
         background: var(--surface-selected);
         color: var(--text-secondary);
-        font-size: 1.25rem;
+        font-size: var(--font-xs);
         line-height: var(--line-meta);
         transition: color .15s ease;
 
@@ -93,14 +102,12 @@ button, input, select, textarea { font-family: inherit; }
     font-size: var(--font-ui);
     line-height: var(--line-meta);
 
-    strong { font-size: 1.6rem; font-weight: 600; }
+    strong { font-size: var(--font-body); font-weight: 600; }
     dl {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: var(--space-3);
-        padding-top: var(--space-4);
-        margin: var(--space-4) 0;
-        border-top: 1px solid var(--border-subtle);
+        margin: var(--space-5) 0 var(--space-4);
     }
     dt, p { color: var(--text-muted); font-size: var(--font-small); }
     dd { margin: var(--space-1) 0 0; font-variant-numeric: tabular-nums; }
@@ -136,7 +143,7 @@ button, input, select, textarea { font-family: inherit; }
 
     a {
         color: var(--text-primary);
-        font-size: 1.5rem;
+        font-size: var(--font-summary);
         font-weight: 500;
         &:hover { color: var(--color-accent); }
     }
@@ -161,15 +168,20 @@ button, input, select, textarea { font-family: inherit; }
     font-family: var(--reading-font-family, var(--base-font-family));
     font-size: var(--reading-font-size, var(--font-body));
     line-height: var(--reading-line-height, var(--line-body));
-    letter-spacing: var(--reading-letter-spacing, .01em);
+    letter-spacing: var(--reading-letter-spacing, var(--tracking-body));
     overflow-wrap: break-word;
     line-break: strict;
-    text-autospace: normal;
+    hanging-punctuation: first allow-end last;
     text-rendering: optimizeLegibility;
     color: var(--card-text-color-main);
 
+    > p, > ul, > ol, > h1, > h2, > h3, > h4, > h5, > h6 {
+        max-width: 42em;
+        max-width: var(--measure-prose);
+    }
+
     > p {
-        margin: 0 0 var(--space-6);
+        margin: 0 0 var(--space-5);
         text-wrap: pretty;
     }
     > :first-child { margin-top: 0; }
@@ -179,25 +191,34 @@ button, input, select, textarea { font-family: inherit; }
         margin-inline-start: 0;
         padding-inline-start: 0;
         border-inline-start: 0;
-        margin-top: var(--space-10);
-        margin-bottom: var(--space-4);
+        margin-top: 44px;
+        margin-bottom: var(--space-3);
         color: var(--reading-heading);
         line-height: var(--line-heading);
         font-weight: 600;
-        letter-spacing: -.012em;
+        letter-spacing: var(--tracking-heading);
+        text-wrap: balance;
     }
     h1, h2 {
         font-size: var(--font-section);
-        padding-bottom: var(--space-2);
-        border-bottom: 1px solid var(--card-separator-color);
+        line-height: 1.32;
     }
     h3 {
         font-size: var(--font-subsection);
         margin-top: var(--space-8);
+        margin-bottom: 10px;
+        letter-spacing: -.014em;
     }
-    h4, h5, h6 { font-size: var(--font-body); margin-top: var(--space-6); }
-    ul, ol { margin: 0 0 var(--space-6); padding-left: 1.55em; }
-    li { margin: var(--space-2) 0; }
+    h4, h5, h6 {
+        font-size: var(--font-body);
+        font-weight: 650;
+        line-height: var(--line-subheading);
+        letter-spacing: -.01em;
+        margin-top: var(--space-6);
+        margin-bottom: 6px;
+    }
+    ul, ol { margin: 0 0 var(--space-5); padding-left: 1.55em; }
+    li { margin: var(--space-2) 0; text-wrap: pretty; }
     li > ul, li > ol { margin: var(--space-2) 0; }
     a {
         color: var(--color-accent);
@@ -229,7 +250,7 @@ button, input, select, textarea { font-family: inherit; }
         background: var(--surface-selected);
         border-radius: 0 var(--radius-control) var(--radius-control) 0;
         color: var(--card-text-color-secondary);
-        p { margin: 0; }
+        p { margin: 0; text-wrap: pretty; }
         p + p { margin-top: var(--space-4); }
     }
     figure, .gallery { margin-top: var(--space-6); margin-bottom: var(--space-6); }
@@ -243,14 +264,15 @@ button, input, select, textarea { font-family: inherit; }
     img { border-radius: var(--radius-control); }
     img[data-zoomable] { cursor: zoom-in; }
     code {
-        padding: .14em .38em;
+        padding: .14em .4em;
         border-radius: var(--radius-small);
-        font-size: .86em;
+        font-family: var(--code-font-family);
+        font-size: .875em;
     }
     :not(pre) > code {
         color: var(--code-text-color);
         background: var(--surface-code-inline);
-        border: 1px solid var(--border-subtle);
+        border: 0;
     }
     pre, .highlight {
         color: var(--code-block-text);
@@ -273,7 +295,7 @@ button, input, select, textarea { font-family: inherit; }
         border-radius: var(--radius-control);
     }
     table { margin: 0; width: 100%; font-size: var(--font-ui); line-height: var(--line-summary); border-collapse: collapse; }
-    th, td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--card-separator-color); }
+    th, td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--card-separator-color); font-variant-numeric: tabular-nums; }
     tbody tr:last-child td { border-bottom: 0; }
     hr { width: 56px; height: 1px; margin: var(--space-10) auto; background: var(--card-separator-color); border: 0; opacity: 1; }
 }
